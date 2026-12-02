@@ -4,7 +4,6 @@
 // (settings.env, in the same KEY=value form as server/.env) with every option explained and
 // switched off. Anything set in it, or in the real environment, reaches the server.
 import path from 'node:path';
-import { parseEnv } from 'node:util';
 
 // The port the app prefers. A fixed one keeps the page's address (and so the theme the person
 // chose in it) the same on every launch; if it is taken the app silently uses another.
@@ -32,9 +31,22 @@ export const SETTINGS_TEMPLATE = `# Ledgerly desktop settings. Lines starting wi
 # LEDGERLY_SERVER_URL=https://ledgerly.example.com
 `;
 
-// Reads the text of a settings file into { KEY: 'value' }.
+// Reads the text of a settings file into { KEY: 'value' }. Lines starting with # are ignored, a
+// value may be in quotes, and an unquoted value ends at a space followed by #. (Written by hand
+// rather than with node:util parseEnv, which older Node versions read comment lines wrongly.)
 export function parseSettings(text) {
-  return parseEnv(String(text ?? ''));
+  const settings = {};
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match) continue;
+    let [, key, value] = match;
+    const quote = /^(["'])(.*?)\1/.exec(value);
+    value = quote ? quote[2] : value.replace(/\s+#.*$/, '').trim();
+    settings[key] = value;
+  }
+  return settings;
 }
 
 // Checks LEDGERLY_SERVER_URL. Returns { url } (no trailing slash), { url: '' } when it is not set,

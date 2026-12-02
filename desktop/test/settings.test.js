@@ -88,3 +88,10 @@ test('the sign-in code is found in the message the server sends', () => {
   assert.equal(codeFromMessage('Your code'), null);
   assert.equal(codeFromMessage(undefined), null);
 });
+
+test('settings files: quotes, Windows line endings, blank lines and spaces around = are handled', () => {
+  const settings = parseSettings(
+    'A = 1\r\n\r\n# B=2\r\nC="x # not a comment"\r\nD=plain # a comment\r\nexport E=\'q\'\r\nnot a setting\r\n',
+  );
+  assert.deepEqual(settings, { A: '1', C: 'x # not a comment', D: 'plain', E: 'q' });
+});
