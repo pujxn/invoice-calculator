@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ExportPanel from '../export/ExportPanel.jsx';
 import { formatAmount, LABELS } from '@ledgerly/money';
 import { useAuth } from '../auth/AuthContext.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
@@ -145,6 +146,20 @@ export default function HistoryPage() {
             </button>
           )}
         </form>
+
+        {!rangeWrong && (
+          <ExportPanel
+            base="/history/export"
+            what="your invoices"
+            count={state === 'ready' ? data.total : undefined}
+            filters={{
+              q: applied.q.trim(),
+              type: applied.type,
+              from: dayStart(applied.from),
+              to: dayEnd(applied.to),
+            }}
+          />
+        )}
 
         <div role="status" className="hint history-count" data-testid="history-count">
           {state === 'loading' && 'Loading…'}

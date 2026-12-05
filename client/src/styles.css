@@ -692,18 +692,61 @@ select {
   color: var(--text);
 }
 
-.history-filters .date-row {
+.history-filters .date-row,
+.export-panel .date-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
 
-.history-filters .date-row > div {
+.history-filters .date-row > div,
+.export-panel .date-row > div {
   min-width: 0;
 }
 
-.history-filters .date-row input {
+.history-filters .date-row input,
+.export-panel .date-row input {
   min-width: 0;
+}
+
+/* --- Export (CSV, Excel, PDF) --- */
+.export-panel {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 0.5rem solid var(--good-text);
+  border-radius: var(--radius);
+}
+
+.export-panel h2 {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-base);
+}
+
+.export-panel .hint {
+  margin: 0 0 0.75rem;
+}
+
+.quick-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.export-actions {
+  margin-top: 0.75rem;
+}
+
+.export-status {
+  min-height: 0;
+}
+
+.export-done {
+  margin: 0.75rem 0 0;
+  color: var(--good-text);
+  font-weight: 600;
 }
 
 .clear-filters {

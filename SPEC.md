@@ -4,7 +4,7 @@
 > [Ledgerly: Product Spec](https://claude.ai/artifact/JZMUDH3jG5nh1CgxcAosNs).
 > This file is a snapshot of it for the repo. Change the doc first, then update this file and the changelog.
 
-Version 0.17 · 2026-11-23
+Version 0.18 · 2026-12-05
 
 ## Overview
 
@@ -105,6 +105,11 @@ The prototype has 32 requirements across seven areas; the Status column tracks e
 | ROLE-6 | Roles | A superadmin opens one agent to see that agent's totals and saved invoices, newest first, 50 at a time with Show more. Read only: the superadmin cannot change an agent's invoices. | Built |
 | ROLE-7 | Roles | Only agents process invoices: the upload, reading, calculate and History routes are agent-only (403 for a superadmin), and each agent reaches only their own records. An agent's History page shows their total (Debit, Credit, net, count) over every saved invoice, not just the page on screen. | Built |
 | ROLE-8 | Roles | Agents and superadmin are kept apart on screen: each role sees only its own navigation, and opening the other role's address goes to home. Both roles use the same responsive layout (phone to desktop), pink, green and white theme with dark mode, and rupees with lakh grouping. | Built |
+| EXPORT-1 | Export | An agent can download their saved invoices as CSV, Excel (.xlsx) or PDF from the History page. The file holds every invoice that matches the page's current search and filters (type and dates), not just the page on screen, newest first, followed by a total row: Debit total, Credit total, net and whether it is Net Debit, Net Credit or Balanced, added up exactly. | Built |
+| EXPORT-2 | Export | The superadmin can download every agent's invoices (Agents page) or one agent's (that agent's page), for any range of dates, with quick ranges Today, Last 7 days and This month. Files for several agents have an Agent and Agent number column; the Excel Summary sheet and the PDF also give each agent's own totals. A removed agent's invoices are included. | Built |
+| EXPORT-3 | Export | CSV: UTF-8 with a byte order mark so Excel reads it, amounts as plain decimal numbers, text that a spreadsheet could run as a formula (an agent name starting with `=`, `+`, `-` or `@`) is defused. Excel: an Invoices sheet and a Summary sheet, amounts as numbers with lakh grouping and every decimal, text when a number is too long to hold exactly. PDF: A4 landscape, the ₹ sign embedded (DejaVu Sans), heading repeated on every page, page numbers. | Built |
+| EXPORT-4 | Export | Times in a file are written in the time zone the browser sends (`tz`, default Asia/Kolkata). File names are made of letters, digits and dashes only, for example `ledgerly-meera-iyer-2026-11-01-to-2026-11-19.xlsx`. One file holds at most 20,000 invoices; more is a clear 413 asking for fewer days. | Built |
+| EXPORT-5 | Export | Exports follow the same access rules as the lists: agents reach only their own records (`/api/history/export`), only the superadmin reaches `/api/agents/export` and `/api/agents/:phone/export`, nobody signed out gets a file. In the phone apps the file is handed to the share sheet because a web view cannot download. | Built |
 
 ## Calculation rules
 
@@ -195,6 +200,9 @@ The Node server exposes JSON endpoints under `/api`; all except the two code cal
 | `GET /api/history/:id` | none | one entry, or 404 |
 | `PATCH /api/history/:id` | `{ debit, credit }` | the corrected entry (net and type follow), or 404; `createdAt` does not move |
 | `DELETE /api/history/:id` | none | `{ ok: true }`, or 404 |
+| `GET /api/history/export` | `format` (`csv`, `xlsx` or `pdf`, required), optional `q`, `type`, `from`, `to` (as in `GET /api/history`) and `tz` (a time zone such as `Asia/Kolkata`) | Agents only. A file download (`Content-Disposition: attachment`) holding every match and a total row. 400 with `field` for a bad format, date, type or time zone; 413 over 20,000 invoices |
+| `GET /api/agents/export` | same as above | Superadmin only. Every agent's invoices (removed agents included) with Agent columns and each agent's totals |
+| `GET /api/agents/:phone/export` | same as above | Superadmin only. One agent's invoices. 404 for an unknown number |
 | `GET /api/my-totals` | none | An agent's own totals over every saved invoice: `{ count, debit, credit, net, signedNet, type }` (exact decimal strings; `net` never negative). Agents only |
 | `GET /api/agents` | none | Superadmin only. `{ agents: [agent], total }` where `agent` is `{ phone, name, active, addedAt, removedAt, count, debit, credit, net, signedNet, type }` and `total` is `{ count, debit, credit, net, signedNet, type }` over every agent, removed ones included |
 | `POST /api/agents` | `{ phone, name }` | Superadmin only. 201 `{ agent, restored: false }`; 200 `{ agent, restored: true }` for a removed agent added back; 400 for a bad number or name; 409 for a superadmin or an active agent |
@@ -266,11 +274,11 @@ The prototype keeps invoice images only briefly (see AI-4) and stores codes only
 
 These are candidate features after the prototype, unordered and undated until we pick them; each moves into the requirements table when chosen.
 
-- **History extras:** keeping a small copy of the picture with each entry (today only a reference is kept, because pictures are deleted once read), export, and totals over a filtered range.
-- **Roles extras:** per-agent date filters and export for the superadmin, a superadmin who also processes invoices, more than one level of admin, and moving agents and history into a database so several servers can share them.
+- **History extras:** keeping a small copy of the picture with each entry (today only a reference is kept, because pictures are deleted once read), and totals over a filtered range.
+- **Roles extras:** per-agent date filters on the Agents screens (export already takes dates), a superadmin who also processes invoices, more than one level of admin, and moving agents and history into a database so several servers can share them.
 - **Database and persistent sessions:** replace in-memory storage (for example PostgreSQL), so restarts keep users signed in.
 - **Running balance:** keep a running net position across sessions (a combined total of several invoices in one batch is built, see BATCH-1 to BATCH-7).
-- **Export:** download results as CSV or PDF.
+- **Export extras:** a scheduled or emailed daily report, and a Tally or accounting-software format, if wanted (CSV, Excel and PDF downloads are built, see EXPORT-1 to EXPORT-5).
 - **Deployment:** host the app with HTTPS and a real SMS sender number.
 - **Mobile app stores:** the Capacitor wrapper and native camera exist (see Architecture). Still to do: choose the final app id, store accounts and listings, signed release builds, secure token storage and Android SMS autofill.
 
@@ -309,3 +317,4 @@ The build can start without these answers; each has a default assumed in bracket
 | 2026-11-19 | 0.15 | Agent and superadmin roles (ROLE-1 to ROLE-8): sign-in is now only for superadmin numbers (`SUPERADMIN_PHONES`) and agents a superadmin adds; role on `/api/auth/me`, checked on every request; Agents page with the overall total, per-agent Debit, Credit and net, add and remove (removed agents keep their list and can be added back); one agent's list for the superadmin; agent-only invoice, calculate and history routes with the agent id set by the server; `GET /api/my-totals` and a totals card on the History page; `AGENTS_FILE` setting. The whiteboard section is now the Roles section. |
 | 2026-11-23 | 0.16 | Free OCR tuned and made the default reader (OCR-1, OCR-3, OCR-7): page cut out of the desk, light evened out, ruled lines removed, up to five whole-page passes plus three digits-only close-ups of each amount, amounts found under their labels, loose handwritten label spellings. Each amount now carries a High or Low confidence flag (`amountConfidence`), shown as a green or pink badge; OCR can now say High. `VISION_PROVIDER` defaults to `ocr` even when an API key is set. Accuracy benchmark in `server/bench/` (docs/OCR-ACCURACY.md). |
 | 2026-11-23 | 0.17 | Batch upload (BATCH-1 to BATCH-7): choose or drop many invoice pictures, each read on its own (3 at a time) with its own editable Debit and Credit and status, and one combined total (all Debits, all Credits, net) that ignores failed invoices and says so. Failed invoices can be retried, typed by hand or removed. Every finished invoice is saved to the history (so agent lists and totals include it). Shared maths gains `calculateTotals`. Free readings get their own hourly limit (`FREE_READINGS_PER_USER_PER_HOUR`, 600). No change to the one-invoice flow. |
+| 2026-12-05 | 0.18 | Export (EXPORT-1 to EXPORT-5): CSV, Excel and PDF downloads of saved invoices with exact totals. Agents export their own list from History (current filters apply); the superadmin exports one agent or everyone for any dates, with per-agent totals. New routes `GET /api/history/export`, `GET /api/agents/export`, `GET /api/agents/:phone/export`. Excel, PDF and CSV writers added to the server (`exceljs`, `pdfkit`, DejaVu Sans for the ₹ sign). |

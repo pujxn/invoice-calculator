@@ -200,6 +200,23 @@ Drop in a whole pile of invoice pictures and get one combined total. Try it with
 
 Good to know: a batch holds up to 100 invoices, and 3 are read at a time (the free local OCR reads one at a time on the server, so expect roughly 4 seconds per clean invoice: a batch of 30 takes a couple of minutes; with the AI it is much quicker). Free readings are limited to 600 an hour per person (`FREE_READINGS_PER_USER_PER_HOUR`); AI readings keep the small `EXTRACT_PER_USER_PER_HOUR` limit because they cost money. The pictures are deleted from the server as soon as each is read.
 
+## Download invoices as CSV, Excel or PDF (export)
+
+Agents download their own saved invoices, and the superadmin downloads one agent's or everyone's, with the Debit, Credit and net totals. Try it:
+
+1. `npm install`, then `npm run dev`, then open http://localhost:5173 and sign in (the code is printed in the terminal). For a quick demo, sign in as the superadmin `+91 99999 00000`, add yourself as an agent on the **Agents** page, sign out and sign in as that agent.
+2. As the agent, read two or three invoices from `docs/demo/` (each is saved to **History** by itself).
+3. Open **History**. Under the filters is an **Export** box: press **Download CSV**, **Download Excel** or **Download PDF**. The file holds every invoice that matches the search and filters on the page (not only the 20 shown), then a total row. Use the From and To boxes first to export one day or a range of dates.
+4. Sign out and sign in as the superadmin (`+91 99999 00000`). The **Agents** page has an **Export** box for every agent's invoices: pick the dates (or press **Today**, **Last 7 days** or **This month**) and download. **View list** on an agent has the same box for that agent alone.
+
+What is in the files:
+
+- **CSV** opens in Excel, Google Sheets and Numbers. Amounts are plain numbers (`1250.50`, no ₹ or commas) so a sheet can add them up. Times are written in the time zone of the browser that asked, as `2026-11-19 17:30`.
+- **Excel** has an **Invoices** sheet (heading row, one row per invoice, total row; sortable and filterable) and a **Summary** sheet with what was exported and the totals; the superadmin's export of everyone also lists each agent's totals. Amounts are real numbers shown with lakh grouping and every decimal. An amount too long for Excel to hold exactly is written as text, so no digit is ever changed.
+- **PDF** is a print-ready A4 landscape report: the totals, then the table (and each agent's totals for everyone), with page numbers.
+- The files carry no pictures and no phone numbers except the agent's number in a superadmin's export. One file holds up to 20,000 invoices; pick fewer days if you hit that.
+- On the phone apps (Capacitor) the file opens the phone's share sheet, so you can save it to Files or open it in Excel. This part is built but could not be tried on a real device yet.
+
 ## See who changed an amount (edit history)
 
 Every saved invoice keeps a trail of what the reader found and every time someone changed an amount. Try it:

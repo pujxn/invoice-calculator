@@ -15,6 +15,7 @@ import { firstEvents, withEdit } from './audit.js';
 //   get(owner, id)                                                -> entry | null
 //   list(owner)                                                   -> entry[] (newest first)
 //   filter(owner, { q, type, from, to, agentId, limit, offset })  -> { entries, total }
+//   search(owner, { q, type, from, to, agentId })                 -> entry[] (every match, no paging)
 //   update(owner, id, { debit, credit }, { by? })                 -> entry | null
 //   remove(owner, id)                                             -> boolean
 //
@@ -121,6 +122,41 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
       .filter((e) => owner === null || e.owner === owner)
       .sort((a, b) => (a.createdAt === b.createdAt ? 0 : a.createdAt < b.createdAt ? 1 : -1));
 
+  // The records that match, newest first. Throws HistoryError for criteria that cannot be read.
+  function select(owner, criteria) {
+    const { q, type, from, to, agentId } = criteria;
+    let fromMs = -Infinity;
+    let toMs = Infinity;
+    if (from !== undefined && from !== null && from !== '') {
+      fromMs = parseWhen(from, 'from');
+      if (Number.isNaN(fromMs)) {
+        throw new HistoryError('"from" must be a date such as 2026-11-19.', { field: 'from' });
+      }
+    }
+    if (to !== undefined && to !== null && to !== '') {
+      toMs = parseWhen(to, 'to');
+      if (Number.isNaN(toMs)) {
+        throw new HistoryError('"to" must be a date such as 2026-11-19.', { field: 'to' });
+      }
+    }
+    if (fromMs > toMs) {
+      throw new HistoryError('"from" must not be after "to".', { field: 'from' });
+    }
+    if (type !== undefined && type !== '' && !TYPES.includes(type)) {
+      throw new HistoryError('type must be debit, credit or balanced.', { field: 'type' });
+    }
+    return mine(owner).filter((e) => {
+      const when = Date.parse(e.createdAt);
+      return (
+        when >= fromMs &&
+        when <= toMs &&
+        (!type || e.type === type) &&
+        (!agentId || e.agentId === agentId) &&
+        (!q || matchesQuery(e, q))
+      );
+    });
+  }
+
   // Checks the amounts the same way the calculator does and returns the worked-out figures.
   function work({ debit, credit }) {
     const result = calculateNet({ debit, credit });
@@ -217,49 +253,24 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
     // `total` counts every match; `entries` is the page chosen by limit (default 50, at most 200)
     // and offset.
     async filter(owner, criteria = {}) {
-      const { q, type, from, to, agentId } = criteria;
-      let fromMs = -Infinity;
-      let toMs = Infinity;
-      if (from !== undefined && from !== null && from !== '') {
-        fromMs = parseWhen(from, 'from');
-        if (Number.isNaN(fromMs)) {
-          throw new HistoryError('"from" must be a date such as 2026-11-19.', { field: 'from' });
-        }
-      }
-      if (to !== undefined && to !== null && to !== '') {
-        toMs = parseWhen(to, 'to');
-        if (Number.isNaN(toMs)) {
-          throw new HistoryError('"to" must be a date such as 2026-11-19.', { field: 'to' });
-        }
-      }
-      if (fromMs > toMs) {
-        throw new HistoryError('"from" must not be after "to".', { field: 'from' });
-      }
-      if (type !== undefined && type !== '' && !TYPES.includes(type)) {
-        throw new HistoryError('type must be debit, credit or balanced.', { field: 'type' });
-      }
+      const matches = select(owner, criteria);
       const limit = Math.min(
         MAX_LIMIT,
         Math.max(1, Number.parseInt(criteria.limit, 10) || DEFAULT_LIMIT),
       );
       const offset = Math.max(0, Number.parseInt(criteria.offset, 10) || 0);
-
-      const matches = mine(owner).filter((e) => {
-        const when = Date.parse(e.createdAt);
-        return (
-          when >= fromMs &&
-          when <= toMs &&
-          (!type || e.type === type) &&
-          (!agentId || e.agentId === agentId) &&
-          (!q || matchesQuery(e, q))
-        );
-      });
       return {
         entries: matches.slice(offset, offset + limit).map((e) => ({ audit: [], ...e })),
         total: matches.length,
         limit,
         offset,
       };
+    },
+
+    // Every record that matches (same criteria as filter, but no paging), newest first. This is
+    // what an export reads, so a file holds all the matches and not one page of them.
+    async search(owner, criteria = {}) {
+      return select(owner, criteria);
     },
 
     // Changes the amounts of a saved invoice (the person corrected them); the totals follow, and
