@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatAmount, LABELS } from '@ledgerly/money';
 import { useAuth } from '../auth/AuthContext.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
+import { countEdits } from '../history/AuditTrail.jsx';
 import { dayEnd, dayStart, formatWhen } from '../history/dates.js';
 import { listHistory } from '../history/historyApi.js';
 import Totals from '../roles/Totals.jsx';
@@ -182,7 +183,14 @@ export default function HistoryPage() {
                   <time dateTime={entry.createdAt} className="history-when">
                     {formatWhen(entry.createdAt)}
                   </time>
-                  <span className="history-label">{LABELS[entry.type]}</span>
+                  <span className="history-label">
+                    {LABELS[entry.type]}
+                    {countEdits(entry.audit) > 0 && (
+                      <span className="flag low edited-flag" data-testid="edited-flag">
+                        Edited
+                      </span>
+                    )}
+                  </span>
                   <span className="history-amount">{formatAmount(entry.net)}</span>
                   <span className="history-sides">
                     Debit {formatAmount(entry.debit)} · Credit {formatAmount(entry.credit)}

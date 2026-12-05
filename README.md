@@ -200,6 +200,18 @@ Drop in a whole pile of invoice pictures and get one combined total. Try it with
 
 Good to know: a batch holds up to 100 invoices, and 3 are read at a time (the free local OCR reads one at a time on the server, so expect roughly 4 seconds per clean invoice: a batch of 30 takes a couple of minutes; with the AI it is much quicker). Free readings are limited to 600 an hour per person (`FREE_READINGS_PER_USER_PER_HOUR`); AI readings keep the small `EXTRACT_PER_USER_PER_HOUR` limit because they cost money. The pictures are deleted from the server as soon as each is read.
 
+## See who changed an amount (edit history)
+
+Every saved invoice keeps a trail of what the reader found and every time someone changed an amount. Try it:
+
+1. `npm install`, then `npm run dev`, then open http://localhost:5173 and sign in (the code is printed in the terminal).
+2. Upload `docs/demo/demo-1-net-debit.png` and press **Read amounts**.
+3. On **Amounts we found**, change the **Debit** to something else (for example `777`) and press **Calculate final amount**. The invoice is saved by itself.
+4. On the **Final amount** screen change the **Credit** too (for example `12`). Wait for **Saved to your history**.
+5. Press **History**. The invoice now has an **Edited** tag. Open it and scroll to **Edit history**. You should see three lines: **Read by …** (what the reader found), **Corrected before saving** (Debit, old amount crossed out, new amount) and **Changed after saving** (Credit, old and new). Each line shows when, and **by you** (or the agent's number).
+
+Good to know: quick corrections by the same person within 30 seconds are one line, from the first value to the last, so typing an amount slowly does not fill the trail. The trail is only ever added to; deleting the invoice deletes its trail. What the reader found is remembered by the server (for 24 hours, in memory), never taken from the browser. Invoices saved before this feature show "No edit history was recorded". The trail comes back as `audit` on every `GET /api/history` entry.
+
 ## Read pictures for free with local OCR
 
 Free local OCR is the default reader, with or without an AI key. Try it (the sample invoices are in `docs/demo/`):

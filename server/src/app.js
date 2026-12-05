@@ -9,6 +9,7 @@ import { createInvoiceRouter } from './invoices/routes.js';
 import { createCalculateRouter } from './calculate/routes.js';
 import { createHistoryStore } from './history/store.js';
 import { createHistoryRouter } from './history/routes.js';
+import { createReadingLog } from './history/readings.js';
 import { createExtractor, createVisionMethods } from './extraction/index.js';
 import { createAuthRouter, createRequireAuth, createRequireRole } from './auth/routes.js';
 import { createAgentStore } from './agents/store.js';
@@ -39,6 +40,7 @@ export function createApp(config, deps = {}) {
   const store = createAgentStore({ file: config.agents.file, now });
   const roles = createRoles({ superadmins: config.roles.superadmins, store });
   const history = createHistoryStore({ file: config.history.file, now });
+  const readings = createReadingLog({ now });
   const requireAuth = createRequireAuth(sessions, roles);
   const requireSuperadmin = createRequireRole(
     requireAuth,
@@ -129,7 +131,10 @@ export function createApp(config, deps = {}) {
 
   app.use('/api/invoices/calculate', createCalculateRouter({ requireAuth: requireAgent }));
 
-  app.use('/api/history', createHistoryRouter({ store: history, requireAuth: requireAgent }));
+  app.use(
+    '/api/history',
+    createHistoryRouter({ store: history, requireAuth: requireAgent, readings }),
+  );
 
   app.use(
     '/api/invoices',
@@ -141,6 +146,7 @@ export function createApp(config, deps = {}) {
       readingMethods,
       extractLimiter,
       freeExtractLimiter,
+      readings,
       secrets,
     }),
   );
