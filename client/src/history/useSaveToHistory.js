@@ -15,6 +15,13 @@ import { track } from './inflight.js';
 //   historyId: the id of the saved record (kept by the caller so a reload does not save twice)
 const PAUSE_MS = 500;
 
+// What the reader found, sent along so the record can show which amounts were corrected. Nothing
+// for an invoice typed by hand: there was no reading.
+const readOf = (result) =>
+  result.provider && result.provider !== 'manual'
+    ? { debit: result.debit ?? '', credit: result.credit ?? '' }
+    : undefined;
+
 export default function useSaveToHistory({ active, token, result, values, historyId, onSaved }) {
   const [status, setStatus] = useState(historyId ? 'saved' : 'idle');
   const [attempt, setAttempt] = useState(0); // changes to ask for another try
@@ -73,7 +80,12 @@ export default function useSaveToHistory({ active, token, result, values, histor
             }
             if (!entry) {
               entry = await saveHistoryEntry(
-                { ...amounts, imageRef: result.invoiceId, method: result.provider },
+                {
+                  ...amounts,
+                  imageRef: result.invoiceId,
+                  method: result.provider,
+                  read: readOf(result),
+                },
                 token,
               );
             }

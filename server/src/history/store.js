@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { calculateNet } from '@ledgerly/money';
+import { calculateNet, parseAmount, unitsToString } from '@ledgerly/money';
 
 // Saved invoice history: one record for every invoice that was read and worked out.
 //
@@ -10,7 +10,7 @@ import { calculateNet } from '@ledgerly/money';
 // later the agent and superadmin screens) goes through this interface, so swapping the file for
 // a database means rewriting this one file:
 //
-//   save(owner, { debit, credit, imageRef?, method?, agentId? })  -> { entry, created }
+//   save(owner, { debit, credit, imageRef?, method?, agentId?, read? })  -> { entry, created }
 //   get(owner, id)                                                -> entry | null
 //   list(owner)                                                   -> entry[] (newest first)
 //   filter(owner, { q, type, from, to, agentId, limit, offset })  -> { entries, total }
@@ -22,11 +22,43 @@ import { calculateNet } from '@ledgerly/money';
 // so roles can attach later without changing the shape of a record.
 //
 // An entry is: { id, owner, agentId, createdAt, updatedAt, debit, credit, net, netRounded, type,
-//                imageRef, method }. Amounts are exact decimal strings in rupees. `net` is never
+//                imageRef, method, read, marks }. Amounts are exact decimal strings in rupees. `net` is never
 // negative (see `type`: "debit", "credit" or "balanced"). The totals are always worked out here,
 // from the debit and credit, never taken from the caller. `imageRef` is the id of the picture
 // that was read. The picture itself is deleted as soon as it is read (spec AI-4), so the
 // reference stays as a record of where the amounts came from, not a link that can be opened.
+
+// What the reader first found on the picture, kept so the whiteboard's marks can be shown: an
+// amount that was corrected is crossed out (the reading) beside the amount that counts, and an
+// amount left as read is ticked.
+//   read:  { debit, credit } as exact text ("" for none), or null when nothing was read (typed by
+//          hand, or saved before this was kept)
+//   marks: { debit, credit }, each "ticked" (kept as read), "corrected" (changed from the reading)
+//          or null (no amount on that side before or after), or null when there is no `read`.
+// Worked out here from the amounts, never taken from the caller.
+function cleanRead(read) {
+  if (read === null || typeof read !== 'object' || Array.isArray(read)) return null;
+  const clean = {};
+  for (const field of ['debit', 'credit']) {
+    const value = read[field];
+    const parsed = typeof value === 'string' && value.trim() !== '' ? parseAmount(value) : null;
+    clean[field] = parsed?.ok ? unitsToString(parsed.units) : '';
+  }
+  return clean;
+}
+
+function marksFor(read, entry) {
+  if (!read) return null;
+  const marks = {};
+  for (const field of ['debit', 'credit']) {
+    const was = toUnitsOrZero(read[field]);
+    const now = toUnitsOrZero(entry[field]);
+    marks[field] = was === 0n && now === 0n ? null : was === now ? 'ticked' : 'corrected';
+  }
+  return marks;
+}
+
+const toUnitsOrZero = (text) => (text ? parseAmount(text).units : 0n);
 
 export const METHODS = ['ocr', 'claude', 'mock', 'manual'];
 export const TYPES = ['debit', 'credit', 'balanced'];
@@ -154,7 +186,9 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
           (e) => e.owner === owner && e.imageRef === extras.imageRef,
         );
         if (same) {
-          const entry = { ...same, ...worked, updatedAt: iso };
+          const read = same.read ?? cleanRead(input.read);
+          const entry = { ...same, ...worked, read, updatedAt: iso };
+          entry.marks = marksFor(read, entry);
           entries.set(entry.id, entry);
           await persist();
           return { entry, created: false };
@@ -175,7 +209,9 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
         ...worked,
         imageRef: extras.imageRef,
         method: extras.method,
+        read: cleanRead(input.read),
       };
+      entry.marks = marksFor(entry.read, entry);
       entries.set(entry.id, entry);
       await persist();
       return { entry, created: true };
@@ -253,6 +289,7 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
         ...work(input),
         updatedAt: new Date(now()).toISOString(),
       };
+      next.marks = marksFor(next.read ?? null, next);
       entries.set(id, next);
       await persist();
       return next;

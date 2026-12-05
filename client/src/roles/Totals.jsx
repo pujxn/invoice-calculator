@@ -1,7 +1,7 @@
 import { formatAmount, LABELS } from '@ledgerly/money';
 
 // Debit total, Credit total and the net of the two, for one agent or for everyone.
-// `summary` is { count, debit, credit, net, type } from the API; amounts are shown with every decimal.
+// `summary` is { count, corrected, debit, credit, net, type } from the API; amounts are shown with every decimal.
 export default function Totals({ summary, title, headingLevel = 2 }) {
   const Heading = `h${headingLevel}`;
   const money = (value) => formatAmount(value, { exact: true });
@@ -26,6 +26,12 @@ export default function Totals({ summary, title, headingLevel = 2 }) {
           <dt>Invoices</dt>
           <dd data-testid="totals-count">{summary.count}</dd>
         </div>
+        {typeof summary.corrected === 'number' && !empty && (
+          <div>
+            <dt>Corrected</dt>
+            <dd data-testid="totals-corrected">{summary.corrected}</dd>
+          </div>
+        )}
       </dl>
     </section>
   );

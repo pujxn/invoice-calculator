@@ -4,7 +4,7 @@
 > [Ledgerly: Product Spec](https://claude.ai/artifact/JZMUDH3jG5nh1CgxcAosNs).
 > This file is a snapshot of it for the repo. Change the doc first, then update this file and the changelog.
 
-Version 0.17 · 2026-11-23
+Version 0.18 · 2026-12-05
 
 ## Overview
 
@@ -37,14 +37,15 @@ An agent goes from phone number to net result in five screens, with a chance to 
 
 ## Roles: agents and superadmin
 
-This is the whiteboard photo (IMG_0688) turned into requirements (ROLE-1 to ROLE-8 below). What the sketch showed and how it was built:
+This is the whiteboard photo (IMG_0688) turned into requirements (ROLE-1 to ROLE-9 below). What the sketch showed and how it was built:
 
 - **Superadmin adds agents** by name and mobile number ("Add Agent: mobile, name"); only added numbers can sign in. Built: the Agents page.
 - **Agents sign in** with mobile number and OTP, then see two options, Add (new invoice) and List. Built: the header has **New invoice** and **History** (the saved invoice history is the agent's list).
 - **Upload screen** has Browse and Submit; the image goes to AI for image-to-text. Built as the existing upload, read and review screens.
 - **Results list** shows each extracted amount, with a pop-up to correct a value. Built: History lists each saved invoice; opening one lets the agent correct it or delete it.
 - **Per-agent figures:** each agent has a Debit and Credit pair, for example 50,000 and 10,000. Built: each agent's Debit total, Credit total and net, on their History page and on the superadmin's Agents page.
-- **Totals:** a column of amounts adds up to one total, with some lines crossed out and one ticked. Built: the overall total across all agents. The crossed-out and ticked marks are still not understood and are not built (see Open questions).
+- **Totals:** a column of amounts adds up to one total. Built: the overall total across all agents.
+- **Crossed-out and ticked amounts:** beside the column the board shows what the reader found (5060, 3000, 8800, 9000), the first three crossed out and the last ticked, with the corrected figures (5000, 7000, 8500, 9000) written next to them and added up. Read as: a crossed-out reading was wrong and the person's correction counts; a ticked one was right. Built as the ROLE-9 marks (an assumption, to be confirmed: see Open questions).
 
 **How roles work.** The role comes from the phone number. Numbers listed in `SUPERADMIN_PHONES` are superadmins. Every other number must have been added by a superadmin as an agent to sign in. The role is looked up on every request, so removing an agent signs them out at once. Agents see New invoice and History; a superadmin sees only Agents (and the pages under it). An agent who opens a superadmin address, or the other way round, is sent to their own home page, and the API answers 403.
 
@@ -104,6 +105,7 @@ The prototype has 32 requirements across seven areas; the Status column tracks e
 | ROLE-6 | Roles | A superadmin opens one agent to see that agent's totals and saved invoices, newest first, 50 at a time with Show more. Read only: the superadmin cannot change an agent's invoices. | Built |
 | ROLE-7 | Roles | Only agents process invoices: the upload, reading, calculate and History routes are agent-only (403 for a superadmin), and each agent reaches only their own records. An agent's History page shows their total (Debit, Credit, net, count) over every saved invoice, not just the page on screen. | Built |
 | ROLE-8 | Roles | Agents and superadmin are kept apart on screen: each role sees only its own navigation, and opening the other role's address goes to home. Both roles use the same responsive layout (phone to desktop), pink, green and white theme with dark mode, and rupees with lakh grouping. | Built |
+| ROLE-9 | Roles | The whiteboard's marks. The server keeps what the reader first found (`read`: `{ debit, credit }`, blank for none) with each saved invoice and works out `marks` for each side: `ticked` (kept as read), `corrected` (changed from the reading, including an amount typed where nothing was read) or none (no amount on that side before or after). The same amount written another way (1,250.5 and 1250.50) counts as kept. Invoices typed by hand, and older ones, have no `read` and show no marks. The reading is never replaced by a later correction; putting the reading back ticks it again. On the review and final amount screens a changed amount shows the reading crossed out under its box; the saved invoice page, the superadmin's list of an agent's invoices show "read ~~₹5,060~~, corrected" or "✓ as read" beside each amount; the totals cards on the agent's History page and the superadmin's Agents page count how many invoices had a correction. Callers cannot send `marks`. The money totals are never affected: they always use the corrected amounts. | Built |
 
 ## Calculation rules
 
@@ -189,18 +191,18 @@ The Node server exposes JSON endpoints under `/api`; all except the two code cal
 | `GET /api/invoices/reading-methods` | none | `{ default, methods: [{ id, label, available, reason? }] }`, for the "Read with" switch (`ocr`, `claude`; `mock` alone in demo mode) |
 | `POST /api/invoices/:id/extract` | optional `{ method: "ocr" \| "claude" }` (the server default if omitted; unknown is 400, not set up is 409) | `{ invoiceId, provider, model, imageDeleted, debit, credit, currency, confidence, amountConfidence, notes, warnings }`; amounts are decimal strings or null (no line items). Deletes the picture on success. The batch screen uses this endpoint (and the upload one) once per picture; free methods (`ocr`, `mock`) count against `FREE_READINGS_PER_USER_PER_HOUR`, the AI against `EXTRACT_PER_USER_PER_HOUR` |
 | `POST /api/invoices/calculate` | `{ debit, credit }` (text or null) | `{ debit, credit, net, netRounded, rounded, signedNet, type }`: all amounts are exact decimal strings in rupees, `debit` and `credit` are the two amounts, `net` is never negative and keeps every decimal (`"10.001"`), `netRounded` is the same rounded to 2 decimals for showing (`"10.00"`), `rounded` is true when those differ, `signedNet` is Debit minus Credit, and `type` is `debit`, `credit` or `balanced`. Needs a signed-in user. Amounts follow the rules above (any decimals up to 12, up to 15 whole digits); numbers instead of text, negatives, junk and amounts over the limits are refused (400) with a message |
-| `POST /api/history` | `{ debit, credit, imageRef?, method? }` (amounts as text; `method` is `ocr`, `claude`, `mock` or `manual`, default `manual`) | 201 with the saved entry, or 200 if that picture (`imageRef`) was already saved (its record is updated). Only the amounts, `imageRef` and `method` are read; the net, type, owner, id and agent are decided by the server |
+| `POST /api/history` | `{ debit, credit, imageRef?, method?, read? }` (amounts as text; `method` is `ocr`, `claude`, `mock` or `manual`, default `manual`) | 201 with the saved entry, or 200 if that picture (`imageRef`) was already saved (its record is updated). Only the amounts, `imageRef` and `method` are read; the net, type, owner, id and agent are decided by the server |
 | `GET /api/history` | optional query: `q` (search text), `type` (`debit`, `credit`, `balanced`), `from` and `to` (a day `2026-11-19`, or a full time such as `2026-11-18T18:30:00.000Z`; both ends included), `limit` (default 50, at most 200), `offset` | `{ entries, total, limit, offset }`, newest first; `total` counts every match. A bad date, type or backwards range is 400 with `field` |
 | `GET /api/history/:id` | none | one entry, or 404 |
 | `PATCH /api/history/:id` | `{ debit, credit }` | the corrected entry (net and type follow), or 404; `createdAt` does not move |
 | `DELETE /api/history/:id` | none | `{ ok: true }`, or 404 |
-| `GET /api/my-totals` | none | An agent's own totals over every saved invoice: `{ count, debit, credit, net, signedNet, type }` (exact decimal strings; `net` never negative). Agents only |
-| `GET /api/agents` | none | Superadmin only. `{ agents: [agent], total }` where `agent` is `{ phone, name, active, addedAt, removedAt, count, debit, credit, net, signedNet, type }` and `total` is `{ count, debit, credit, net, signedNet, type }` over every agent, removed ones included |
+| `GET /api/my-totals` | none | An agent's own totals over every saved invoice: `{ count, corrected, debit, credit, net, signedNet, type }` (exact decimal strings; `net` never negative; `corrected` is how many invoices had a changed amount). Agents only |
+| `GET /api/agents` | none | Superadmin only. `{ agents: [agent], total }` where `agent` is `{ phone, name, active, addedAt, removedAt, count, corrected, debit, credit, net, signedNet, type }` and `total` is `{ count, corrected, debit, credit, net, signedNet, type }` over every agent, removed ones included |
 | `POST /api/agents` | `{ phone, name }` | Superadmin only. 201 `{ agent, restored: false }`; 200 `{ agent, restored: true }` for a removed agent added back; 400 for a bad number or name; 409 for a superadmin or an active agent |
 | `GET /api/agents/:phone` | optional `limit` (default 50, at most 200) and `offset` | Superadmin only (the `+` of the number is sent as `%2B`). `{ agent, entries, total, limit, offset }`: the agent's totals cover every invoice, `entries` is one page, newest first, as in `GET /api/history` without the owner. 404 for an unknown number |
 | `DELETE /api/agents/:phone` | none | Superadmin only. `{ agent }` with `active: false`; 409 if already removed; 404 if unknown |
 
-An entry is `{ id, agentId, createdAt, updatedAt, debit, credit, net, netRounded, type, imageRef, method }`: amounts are exact decimal strings, `net` is never negative, and the owner's phone number is never sent back.
+An entry is `{ id, agentId, createdAt, updatedAt, debit, credit, net, netRounded, type, imageRef, method, read, marks }` (`read` is what the reader found, `{ debit, credit }`, or null; `marks` is `{ debit, credit }` with `ticked`, `corrected` or null, or null; see ROLE-9): amounts are exact decimal strings, `net` is never negative, and the owner's phone number is never sent back.
 
 Errors use HTTP status codes (400 bad input, 401 not signed in, 404 not found or not yours, 413 file or request too large, 415 not a supported picture, 409 already being read, 422 picture or invoice could not be read, 429 too many requests or AI busy, 502 AI or SMS provider failed, 504 AI too slow) with a body of `{ error: "message" }`. A 429 from the auth calls also carries `retryAfterSeconds` and a `Retry-After` header. A wrong code is 401; after 5 wrong tries the code is locked and further tries get 429 until a new code is requested.
 
@@ -278,7 +280,7 @@ These are candidate features after the prototype, unordered and undated until we
 The build can start without these answers; each has a default assumed in brackets.
 
 - [x] Is the superadmin and agent setup from the whiteboard part of this prototype, or the next phase? (Decided: build it now; see Roles.)
-- [ ] On the whiteboard, what do the crossed-out and ticked amounts mean? (Not built. The total is built both ways: per agent and across all agents. Agents can delete an invoice from their list; it then no longer counts.)
+- [ ] On the whiteboard, do the crossed-out and ticked amounts mean "the reading was wrong" and "the reading was right"? (Assumed yes and built as ROLE-9. The total is built both ways: per agent and across all agents. Agents can delete an invoice from their list; it then no longer counts.)
 - [ ] Should a superadmin also be able to process invoices, and should they be able to correct or delete an agent's invoice? (Assumed: no to both. Read only.)
 - [x] Which currency or currencies do the invoices use? (Decided: Indian rupees only, shown as ₹ with lakh grouping.)
 - [ ] Which SMS provider and which countries should codes go to? (Assumed: Twilio, any country.)
@@ -308,3 +310,4 @@ The build can start without these answers; each has a default assumed in bracket
 | 2026-11-19 | 0.15 | Agent and superadmin roles (ROLE-1 to ROLE-8): sign-in is now only for superadmin numbers (`SUPERADMIN_PHONES`) and agents a superadmin adds; role on `/api/auth/me`, checked on every request; Agents page with the overall total, per-agent Debit, Credit and net, add and remove (removed agents keep their list and can be added back); one agent's list for the superadmin; agent-only invoice, calculate and history routes with the agent id set by the server; `GET /api/my-totals` and a totals card on the History page; `AGENTS_FILE` setting. The whiteboard section is now the Roles section. |
 | 2026-11-23 | 0.16 | Free OCR tuned and made the default reader (OCR-1, OCR-3, OCR-7): page cut out of the desk, light evened out, ruled lines removed, up to five whole-page passes plus three digits-only close-ups of each amount, amounts found under their labels, loose handwritten label spellings. Each amount now carries a High or Low confidence flag (`amountConfidence`), shown as a green or pink badge; OCR can now say High. `VISION_PROVIDER` defaults to `ocr` even when an API key is set. Accuracy benchmark in `server/bench/` (docs/OCR-ACCURACY.md). |
 | 2026-11-23 | 0.17 | Batch upload (BATCH-1 to BATCH-7): choose or drop many invoice pictures, each read on its own (3 at a time) with its own editable Debit and Credit and status, and one combined total (all Debits, all Credits, net) that ignores failed invoices and says so. Failed invoices can be retried, typed by hand or removed. Every finished invoice is saved to the history (so agent lists and totals include it). Shared maths gains `calculateTotals`. Free readings get their own hourly limit (`FREE_READINGS_PER_USER_PER_HOUR`, 600). No change to the one-invoice flow. |
+| 2026-12-05 | 0.18 | Whiteboard marks (ROLE-9): each saved invoice keeps what the reader first found, so a corrected amount shows the reading crossed out and a kept one shows a tick (review and final amount screens, saved invoice page, superadmin's agent list); the agent and superadmin totals count how many invoices had a correction (`corrected`). New optional `read` on `POST /api/history`; `read`, `marks` on entries. Money totals unchanged. |

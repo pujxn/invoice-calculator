@@ -289,7 +289,14 @@ export default function useBatch({ token, phone, onSignedOut }) {
               }
             }
             entry ??= await saveHistoryEntry(
-              { ...amounts, imageRef: item.imageRef, method: item.read?.provider },
+              {
+                ...amounts,
+                imageRef: item.imageRef,
+                method: item.read?.provider,
+                read: item.read
+                  ? { debit: item.read.debit ?? '', credit: item.read.credit ?? '' }
+                  : undefined,
+              },
               token,
             );
             patch(key, { historyId: entry.id, savedKey: sent, failedKey: null, save: null });

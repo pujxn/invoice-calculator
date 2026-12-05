@@ -4,7 +4,7 @@ import { HistoryError, isValidId } from './store.js';
 // Saved invoice history. Every route needs a signed-in user and only ever touches that user's own
 // records: another user's id behaves exactly like an id that does not exist.
 //
-//   POST   /api/history        { debit, credit, imageRef?, method? }  save (201), or update the
+//   POST   /api/history        { debit, credit, imageRef?, method?, read?: { debit, credit } }  save (201), or update the
 //                              record already saved for the same picture (200)
 //   GET    /api/history        ?q=&type=&from=&to=&limit=&offset=     { entries, total, limit, offset }
 //   GET    /api/history/:id    one entry, or 404
@@ -31,6 +31,13 @@ export function createHistoryRouter({ store, requireAuth }) {
     isText(body.debit) &&
     isText(body.credit);
   const BAD_AMOUNTS = 'Send amounts as text such as "1250.50", not as numbers.';
+
+  // What the reader found, as { debit, credit } texts; anything else is ignored (the marks then
+  // simply do not show). The ticks and crosses are worked out by the store, never sent by callers.
+  const readFrom = (read) =>
+    read && typeof read === 'object' && !Array.isArray(read)
+      ? { debit: read.debit, credit: read.credit }
+      : null;
 
   // A bad request from the store (HistoryError) becomes a 400 or 429; anything else is a bug.
   const guard = (handler) => async (req, res, next) => {
@@ -61,6 +68,7 @@ export function createHistoryRouter({ store, requireAuth }) {
         credit: body.credit,
         imageRef: body.imageRef ?? null,
         method: body.method ?? undefined,
+        read: readFrom(body.read),
       });
       res.status(created ? 201 : 200).json(publicEntry(entry));
     }),
