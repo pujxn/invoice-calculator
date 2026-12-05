@@ -14,7 +14,7 @@ export const countEdits = (audit = []) => audit.filter((e) => e.kind === 'edited
 function titleFor(event) {
   const reader = METHOD_LABELS[event.source] ?? event.source;
   if (event.kind === 'read') return `Read by ${reader}`;
-  if (event.kind === 'entered') return 'Typed by hand';
+  if (event.kind === 'entered') return 'Amounts typed by hand';
   return event.stage === 'before_save' ? 'Corrected before saving' : 'Changed after saving';
 }
 

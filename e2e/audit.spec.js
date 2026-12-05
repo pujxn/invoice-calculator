@@ -100,7 +100,7 @@ test('an invoice typed by hand starts its history with who typed it', async ({ p
   await page.getByRole('link', { name: 'History', exact: true }).click();
   await page.getByRole('list', { name: 'Saved invoices' }).getByRole('link').first().click();
   await expect(events(page)).toHaveCount(1);
-  await expect(events(page).first()).toContainText('Typed by hand');
+  await expect(events(page).first()).toContainText('Amounts typed by hand');
   await expect(events(page).first()).toContainText('by you');
   await expect(events(page).first()).toContainText('₹100.00');
   await expect(events(page).first()).toContainText('₹40.50');

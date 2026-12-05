@@ -85,7 +85,7 @@ test('an invoice is saved when its final amount shows, follows corrections, and 
   await items(page).first().click();
   await expect(heading(page, 'Saved invoice')).toBeFocused();
   await expect(final(page)).toContainText('₹999.00');
-  await expect(page.getByText('Demo reader')).toBeVisible();
+  await expect(page.getByText('Demo reader', { exact: true })).toBeVisible();
   await expect(page.getByText(/deleted after it was read/)).toBeVisible();
   await expectNoSideScroll(page);
 

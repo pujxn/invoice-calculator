@@ -92,7 +92,7 @@ describe('AuditTrail', () => {
       />,
     );
     expect(screen.getByTestId('audit-summary')).toHaveTextContent('Amounts were changed once.');
-    expect(screen.getAllByTestId('audit-event')[0]).toHaveTextContent('Typed by hand');
+    expect(screen.getAllByTestId('audit-event')[0]).toHaveTextContent('Amounts typed by hand');
   });
 
   it('countEdits counts person edits only', () => {
