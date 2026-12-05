@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { calculateNet } from '@ledgerly/money';
+import { calculateNet, toUnits } from '@ledgerly/money';
+import { summarize } from '../agents/totals.js';
 import { firstEvents, withEdit } from './audit.js';
 
 // Saved invoice history: one record for every invoice that was read and worked out.
@@ -14,7 +15,8 @@ import { firstEvents, withEdit } from './audit.js';
 //   save(owner, { debit, credit, imageRef?, method?, agentId?, reading? }) -> { entry, created }
 //   get(owner, id)                                                -> entry | null
 //   list(owner)                                                   -> entry[] (newest first)
-//   filter(owner, { q, type, from, to, agentId, limit, offset })  -> { entries, total }
+//   filter(owner, { q, type, from, to, agentId, sort, limit, offset })
+//                                                                 -> { entries, total, summary, limit, offset }
 //   update(owner, id, { debit, credit }, { by? })                 -> entry | null
 //   remove(owner, id)                                             -> boolean
 //
@@ -36,6 +38,9 @@ import { firstEvents, withEdit } from './audit.js';
 
 export const METHODS = ['ocr', 'claude', 'mock', 'manual'];
 export const TYPES = ['debit', 'credit', 'balanced'];
+// How a filtered list can be ordered. "largest" and "smallest" go by the net amount (exact, not
+// rounded); every order breaks ties newest first.
+export const SORTS = ['newest', 'oldest', 'largest', 'smallest'];
 const ID_PATTERN = /^[0-9a-f]{32}$/;
 const AGENT_PATTERN = /^[\w.@+-]{1,64}$/;
 const DEFAULT_LIMIT = 50;
@@ -214,8 +219,9 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
     //   type    "debit", "credit" or "balanced"
     //   from/to the day or moment a record was saved (inclusive), "2026-11-19" or a full ISO time
     //   agentId records saved for one agent
-    // `total` counts every match; `entries` is the page chosen by limit (default 50, at most 200)
-    // and offset.
+    // `sort` is "newest" (the default), "oldest", "largest" or "smallest" (by net amount).
+    // `total` counts every match and `summary` adds them all up exactly (debit, credit, net, type);
+    // `entries` is the page chosen by limit (default 50, at most 200) and offset.
     async filter(owner, criteria = {}) {
       const { q, type, from, to, agentId } = criteria;
       let fromMs = -Infinity;
@@ -238,6 +244,10 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
       if (type !== undefined && type !== '' && !TYPES.includes(type)) {
         throw new HistoryError('type must be debit, credit or balanced.', { field: 'type' });
       }
+      const sort = criteria.sort === undefined || criteria.sort === '' ? 'newest' : criteria.sort;
+      if (!SORTS.includes(sort)) {
+        throw new HistoryError(`sort must be one of: ${SORTS.join(', ')}.`, { field: 'sort' });
+      }
       const limit = Math.min(
         MAX_LIMIT,
         Math.max(1, Number.parseInt(criteria.limit, 10) || DEFAULT_LIMIT),
@@ -254,9 +264,20 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
           (!q || matchesQuery(e, q))
         );
       });
+      if (sort !== 'newest') {
+        // `matches` is newest first and the sort is stable, so ties stay newest first.
+        if (sort === 'oldest') matches.reverse();
+        else {
+          const size = new Map(matches.map((e) => [e.id, toUnits(e.net)]));
+          const bigger = (a, b) =>
+            size.get(a.id) < size.get(b.id) ? 1 : size.get(a.id) > size.get(b.id) ? -1 : 0;
+          matches.sort(sort === 'largest' ? bigger : (a, b) => bigger(b, a));
+        }
+      }
       return {
         entries: matches.slice(offset, offset + limit).map((e) => ({ audit: [], ...e })),
         total: matches.length,
+        summary: summarize(matches),
         limit,
         offset,
       };

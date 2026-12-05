@@ -308,3 +308,87 @@ test('there is a limit on how many invoices one owner can keep', async () => {
   await assert.rejects(store.save(ME, { debit: '3' }), (e) => e.status === 429);
   assert.equal((await store.save(OTHER, { debit: '3' })).created, true);
 });
+
+test('sort orders by date or by exact net amount, ties newest first', async () => {
+  const { store, clock } = makeStore();
+  const save = async (debit, credit) => {
+    clock.t += DAY;
+    return (await store.save(ME, { debit, credit })).entry.net;
+  };
+  // Oldest to newest: 100, 2500.50, 100 (a tie with the first), 10.005 (more than two decimals),
+  // and a net credit of 9000, which sorts by its size, not its sign.
+  await save('100', '0');
+  await save('2500.50', '0');
+  await save('100', '0');
+  await save('10.005', '0');
+  await save('0', '9000');
+  const nets = async (sort) => (await store.filter(ME, { sort })).entries.map((e) => e.net);
+
+  assert.deepEqual(await nets(undefined), ['9000.00', '10.005', '100.00', '2500.50', '100.00']);
+  assert.deepEqual(await nets('newest'), await nets(undefined));
+  assert.deepEqual(await nets(''), await nets(undefined));
+  assert.deepEqual(await nets('oldest'), ['100.00', '2500.50', '100.00', '10.005', '9000.00']);
+  assert.deepEqual(await nets('largest'), ['9000.00', '2500.50', '100.00', '100.00', '10.005']);
+  assert.deepEqual(await nets('smallest'), ['10.005', '100.00', '100.00', '2500.50', '9000.00']);
+
+  // Ties stay newest first: the two 100.00 invoices keep their order whichever way it is sorted.
+  const dates = async (sort) =>
+    (await store.filter(ME, { sort })).entries
+      .filter((e) => e.net === '100.00')
+      .map((e) => e.createdAt);
+  const [newer, older] = await dates('largest');
+  assert.ok(newer > older);
+  assert.deepEqual(await dates('smallest'), [newer, older]);
+
+  // Paging works on the sorted list, and sorting combines with the other filters.
+  const page = await store.filter(ME, { sort: 'largest', limit: 2, offset: 1 });
+  assert.deepEqual(
+    page.entries.map((e) => e.net),
+    ['2500.50', '100.00'],
+  );
+  const debits = await store.filter(ME, { sort: 'largest', type: 'debit' });
+  assert.deepEqual(
+    debits.entries.map((e) => e.net),
+    ['2500.50', '100.00', '100.00', '10.005'],
+  );
+
+  await assert.rejects(
+    store.filter(ME, { sort: 'sideways' }),
+    (e) => e instanceof HistoryError && e.field === 'sort',
+  );
+});
+
+test('the summary adds up every match exactly, not just the page', async () => {
+  const { store, clock } = makeStore();
+  for (const [debit, credit] of [
+    ['100.10', '0'],
+    ['0.20', '50'],
+    ['10.005', '0'],
+  ]) {
+    clock.t += DAY;
+    await store.save(ME, { debit, credit });
+  }
+  const all = await store.filter(ME, { limit: 1 });
+  assert.equal(all.entries.length, 1);
+  assert.deepEqual(
+    [
+      all.total,
+      all.summary.count,
+      all.summary.debit,
+      all.summary.credit,
+      all.summary.net,
+      all.summary.type,
+    ],
+    [3, 3, '110.305', '50.00', '60.305', 'debit'],
+  );
+  const credits = await store.filter(ME, { type: 'credit' });
+  assert.deepEqual(
+    [credits.summary.count, credits.summary.net, credits.summary.type],
+    [1, '49.80', 'credit'],
+  );
+  const none = await store.filter(ME, { q: 'nothing like this' });
+  assert.deepEqual(
+    [none.summary.count, none.summary.net, none.summary.type],
+    [0, '0.00', 'balanced'],
+  );
+});

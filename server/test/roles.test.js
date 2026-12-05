@@ -285,6 +285,76 @@ test('the superadmin sees each agent’s list and totals and an overall total', 
   }
 });
 
+test('the superadmin searches every agent’s invoices at once, or one agent’s, and nobody else can', async () => {
+  const app = await strict();
+  try {
+    const boss = await signInAs(app, BOSS);
+    await addAgent(app, boss, ASHA, 'Asha');
+    await addAgent(app, boss, RAVI, 'Ravi');
+    const asha = await signInAs(app, ASHA);
+    const ravi = await signInAs(app, RAVI);
+    await save(app, asha, { debit: '50000', credit: '10000' }); // Asha, net debit 40000
+    await save(app, asha, { debit: '100', credit: '100' }); // Asha, balanced
+    await save(app, ravi, { credit: '70000.25' }); // Ravi, net credit 70000.25
+    await save(app, ravi, { debit: '900' }); // Ravi, net debit 900
+    const find = (query = '', token = boss) =>
+      app.call('GET', `/api/all-invoices${query}`, { token });
+    const nets = (res) => res.body.entries.map((e) => e.net);
+
+    const everyone = await find();
+    assert.equal(everyone.status, 200);
+    assert.deepEqual(nets(everyone), ['900.00', '70000.25', '0.00', '40000.00']);
+    assert.deepEqual(
+      everyone.body.entries.map((e) => [e.agentName, e.agentPhone]),
+      [
+        ['Ravi', RAVI],
+        ['Ravi', RAVI],
+        ['Asha', ASHA],
+        ['Asha', ASHA],
+      ],
+    );
+    assert.equal(everyone.body.entries[0].owner, undefined, 'the owner field is not repeated');
+    assert.equal(everyone.body.total, 4);
+
+    assert.deepEqual(nets(await find('?agent=' + encodeURIComponent(ASHA))), ['0.00', '40000.00']);
+    assert.deepEqual(nets(await find('?type=debit')), ['900.00', '40000.00']);
+    assert.deepEqual(nets(await find('?sort=largest')), ['70000.25', '40000.00', '900.00', '0.00']);
+    assert.deepEqual(
+      nets(await find(`?agent=${encodeURIComponent(RAVI)}&type=debit&sort=smallest`)),
+      ['900.00'],
+    );
+    // The summary adds up every match.
+    const ashaOnly = await find('?agent=' + encodeURIComponent(ASHA));
+    assert.deepEqual(
+      [
+        ashaOnly.body.summary.count,
+        ashaOnly.body.summary.debit,
+        ashaOnly.body.summary.net,
+        ashaOnly.body.summary.type,
+      ],
+      [2, '50100.00', '40000.00', 'debit'],
+    );
+
+    // A removed agent's invoices can still be searched, and keep their name.
+    await app.call('DELETE', `/api/agents/${encodeURIComponent(RAVI)}`, { token: boss });
+    const removed = await find('?agent=' + encodeURIComponent(RAVI));
+    assert.deepEqual(nets(removed), ['900.00', '70000.25']);
+    assert.equal(removed.body.entries[0].agentName, 'Ravi');
+
+    // Bad filters are a 400, an unknown agent a 404.
+    assert.equal((await find('?agent=abc')).status, 400);
+    assert.equal((await find('?agent=%2B919876599999')).status, 404);
+    assert.equal((await find('?sort=sideways')).body.field, 'sort');
+    assert.equal((await find('?from=2026-02-02&to=2026-01-01')).status, 400);
+
+    // Agents and signed-out callers are refused.
+    assert.equal((await find('', asha)).status, 403);
+    assert.equal((await app.call('GET', '/api/all-invoices')).status, 401);
+  } finally {
+    await app.close();
+  }
+});
+
 test('removing an agent signs them out at once, keeps their list in the totals, and adding them back restores it', async () => {
   const app = await strict();
   try {

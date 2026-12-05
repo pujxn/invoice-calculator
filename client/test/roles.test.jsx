@@ -239,3 +239,147 @@ describe('Agents page (superadmin)', () => {
     expect(screen.getByRole('link', { name: '← All agents' })).toHaveAttribute('href', '/admin');
   });
 });
+
+describe('All invoices page (superadmin)', () => {
+  const boss = { 'GET /auth/me': [200, { ...ME, role: 'superadmin', name: 'Superadmin' }] };
+  const RAVI = '+919876500003';
+  const agents = [agent(), agent({ phone: RAVI, name: 'Ravi Shah', active: false })];
+  const row = (over = {}) => ({
+    ...entry(),
+    agentPhone: ME.phone,
+    agentName: 'Asha Rao',
+    ...over,
+  });
+  const list = (entries, summary = summary_()) => [
+    200,
+    { entries, total: entries.length, summary, limit: 20, offset: 0 },
+  ];
+  const summary_ = (over = {}) => summary({ count: 2, ...over });
+  const lastCall = (mock) => {
+    const urls = mock.mock.calls.map(([u]) => u).filter((u) => u.startsWith('/api/all-invoices'));
+    return new URL(urls.at(-1), 'http://x').searchParams;
+  };
+
+  async function open(handlers, route = '/admin/invoices') {
+    storeSession();
+    const mock = stubApi({
+      ...boss,
+      'GET /agents': [200, { agents, total: summary() }],
+      ...handlers,
+    });
+    renderApp(route);
+    await screen.findByRole('heading', { name: 'All invoices' });
+    return mock;
+  }
+
+  it('lists every agent’s invoices with who saved each, and the total of what is shown', async () => {
+    await open({
+      'GET /all-invoices?limit=20&offset=0': list([
+        row(),
+        row({
+          id: 'ent_2',
+          agentPhone: RAVI,
+          agentName: 'Ravi Shah',
+          net: '900.00',
+          debit: '900.00',
+          credit: '0.00',
+        }),
+      ]),
+    });
+    const rows = await screen.findAllByText(/^(Asha Rao|Ravi Shah)$/, {
+      selector: '.history-agent',
+    });
+    expect(rows.map((r) => r.textContent)).toEqual(['Asha Rao', 'Ravi Shah']);
+    expect(screen.getByTestId('matching-totals-net')).toHaveTextContent('₹12,48,800.25');
+    expect(screen.getByText('Total of all invoices')).toBeInTheDocument();
+    // Read only: the rows are not links to an agent's private entry page.
+    expect(screen.queryAllByRole('link', { name: /₹/ })).toHaveLength(0);
+  });
+
+  it('has an Agent choice that lists removed agents too, and asks for that agent only', async () => {
+    const mock = await open({
+      'GET /all-invoices?limit=20&offset=0': list([row()]),
+      [`GET /all-invoices?agent=${encodeURIComponent(RAVI)}&limit=20&offset=0`]: list(
+        [],
+        summary_({ count: 0 }),
+      ),
+    });
+    await screen.findAllByText('Asha Rao', { selector: '.history-agent' });
+    const select = screen.getByLabelText('Agent');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['All agents', 'Asha Rao (+919876500002)', 'Ravi Shah (+919876500003) · removed']);
+    await user.selectOptions(select, RAVI);
+    await waitFor(() => expect(lastCall(mock).get('agent')).toBe(RAVI));
+    expect(await screen.findByTestId('history-empty')).toHaveTextContent('No saved invoices match');
+  });
+
+  it('opens already filtered to one agent from ?agent=, with the agent’s name in the total', async () => {
+    const mock = await open(
+      {
+        [`GET /all-invoices?agent=${encodeURIComponent(ME.phone)}&limit=20&offset=0`]: list([
+          row(),
+        ]),
+      },
+      `/admin/invoices?agent=${encodeURIComponent(ME.phone)}`,
+    );
+    expect(await screen.findByText('Total of the invoices shown: Asha Rao')).toBeInTheDocument();
+    expect(lastCall(mock).get('agent')).toBe(ME.phone);
+    await waitFor(() => expect(screen.getByLabelText('Agent')).toHaveValue(ME.phone));
+  });
+
+  it('filters by kind of result, dates and sort together, and Clear goes back to everyone', async () => {
+    // Any list request is answered; the test looks at what was asked for.
+    const mock = await open({
+      fallback: (key) => key.startsWith('GET /all-invoices?') && (() => list([row()])),
+    });
+    await screen.findAllByText('Asha Rao', { selector: '.history-agent' });
+    await user.selectOptions(screen.getByLabelText('Show'), 'credit');
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'largest');
+    await user.selectOptions(screen.getByLabelText('Agent'), ME.phone);
+    await waitFor(() => {
+      const q = lastCall(mock);
+      expect([q.get('type'), q.get('sort'), q.get('agent')]).toEqual([
+        'credit',
+        'largest',
+        ME.phone,
+      ]);
+    });
+    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    await waitFor(() => {
+      const q = lastCall(mock);
+      expect([q.get('type'), q.get('sort'), q.get('agent')]).toEqual([null, null, null]);
+    });
+    expect(screen.getByLabelText('Agent')).toHaveValue('');
+  });
+
+  it('is reachable from the header, the Agents page and an agent’s page', async () => {
+    storeSession();
+    stubApi({
+      ...boss,
+      'GET /agents': [200, { agents, total: summary() }],
+      'GET /all-invoices?limit=20&offset=0': list([row()]),
+    });
+    renderApp('/admin');
+    await screen.findByRole('heading', { name: 'Agents' });
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'All invoices' })).toHaveAttribute(
+      'href',
+      '/admin/invoices',
+    );
+    expect(screen.getByRole('link', { name: /Search and filter every agent/ })).toHaveAttribute(
+      'href',
+      '/admin/invoices',
+    );
+  });
+
+  it('an agent cannot open it', async () => {
+    storeSession();
+    stubApi({ 'GET /auth/me': [200, { ...ME, role: 'agent' }] });
+    renderApp('/admin/invoices');
+    await screen.findByRole('heading', { name: 'Welcome, Asha Rao' });
+    expect(where()).toBe('/');
+  });
+});

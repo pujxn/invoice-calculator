@@ -14,7 +14,11 @@ import { createExtractor, createVisionMethods } from './extraction/index.js';
 import { createAuthRouter, createRequireAuth, createRequireRole } from './auth/routes.js';
 import { createAgentStore } from './agents/store.js';
 import { createRoles } from './roles/index.js';
-import { createAgentRouter, createMyTotalsRouter } from './agents/routes.js';
+import {
+  createAgentRouter,
+  createAllInvoicesRouter,
+  createMyTotalsRouter,
+} from './agents/routes.js';
 import { describeError, secretsFrom } from './log.js';
 import { createCors } from './cors.js';
 
@@ -152,6 +156,7 @@ export function createApp(config, deps = {}) {
   );
 
   app.use('/api/agents', createAgentRouter({ requireSuperadmin, store, roles, history }));
+  app.use('/api/all-invoices', createAllInvoicesRouter({ requireSuperadmin, store, history }));
   app.use('/api/my-totals', createMyTotalsRouter({ requireAgent, history }));
 
   // An unknown /api address answers in JSON like everything else, not with an HTML page.
