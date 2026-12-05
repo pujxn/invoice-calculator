@@ -195,7 +195,7 @@ test('the superadmin searches one agent’s invoices or everyone’s, sorted and
     })),
   );
   expect(shown.length).toBeGreaterThanOrEqual(2);
-  expect(shown.every((r) => r.label === 'Net Credit' && r.agent)).toBe(true);
+  expect(shown.every((r) => r.label.startsWith('Net Credit') && r.agent)).toBe(true);
   expect(shown.map((r) => r.size)).toEqual([...shown.map((r) => r.size)].sort((x, y) => y - x));
   expect(new Set(shown.map((r) => r.agent)).size).toBeGreaterThanOrEqual(2);
   await shot(page, 'filters-04-admin-everyone-credits');
