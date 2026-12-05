@@ -4,6 +4,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { calculateNet, toUnits } from '@ledgerly/money';
 import { summarize } from '../agents/totals.js';
+import { firstEvents, withEdit } from './audit.js';
 
 // Saved invoice history: one record for every invoice that was read and worked out.
 //
@@ -11,12 +12,12 @@ import { summarize } from '../agents/totals.js';
 // later the agent and superadmin screens) goes through this interface, so swapping the file for
 // a database means rewriting this one file:
 //
-//   save(owner, { debit, credit, imageRef?, method?, agentId? })  -> { entry, created }
+//   save(owner, { debit, credit, imageRef?, method?, agentId?, reading? }) -> { entry, created }
 //   get(owner, id)                                                -> entry | null
 //   list(owner)                                                   -> entry[] (newest first)
 //   filter(owner, { q, type, from, to, agentId, sort, limit, offset })
 //                                                                 -> { entries, total, summary, limit, offset }
-//   update(owner, id, { debit, credit })                          -> entry | null
+//   update(owner, id, { debit, credit }, { by? })                 -> entry | null
 //   remove(owner, id)                                             -> boolean
 //
 // `owner` is the signed-in phone number. Pass `null` as the owner to look across every owner
@@ -29,6 +30,11 @@ import { summarize } from '../agents/totals.js';
 // from the debit and credit, never taken from the caller. `imageRef` is the id of the picture
 // that was read. The picture itself is deleted as soon as it is read (spec AI-4), so the
 // reference stays as a record of where the amounts came from, not a link that can be opened.
+//
+// Every entry also carries `audit`: who changed which amount, when, and from what (see audit.js).
+// It starts with what the reader found in the picture (`reading`, supplied by the server, never
+// by the browser), then one line per correction, and is only ever added to. Entries saved before
+// the audit trail existed have an empty one.
 
 export const METHODS = ['ocr', 'claude', 'mock', 'manual'];
 export const TYPES = ['debit', 'credit', 'balanced'];
@@ -159,7 +165,18 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
           (e) => e.owner === owner && e.imageRef === extras.imageRef,
         );
         if (same) {
-          const entry = { ...same, ...worked, updatedAt: iso };
+          const entry = {
+            ...same,
+            ...worked,
+            updatedAt: iso,
+            audit: withEdit(same.audit ?? [], {
+              at: iso,
+              by: owner,
+              before: same,
+              after: worked,
+              nowMs: now(),
+            }),
+          };
           entries.set(entry.id, entry);
           await persist();
           return { entry, created: false };
@@ -180,6 +197,7 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
         ...worked,
         imageRef: extras.imageRef,
         method: extras.method,
+        audit: firstEvents({ at: iso, by: owner, worked, reading: input.reading ?? null }),
       };
       entries.set(entry.id, entry);
       await persist();
@@ -188,11 +206,11 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
 
     async get(owner, id) {
       const entry = isValidId(id) ? entries.get(id) : null;
-      return entry && (owner === null || entry.owner === owner) ? entry : null;
+      return entry && (owner === null || entry.owner === owner) ? { audit: [], ...entry } : null;
     },
 
     async list(owner) {
-      return mine(owner);
+      return mine(owner).map((e) => ({ audit: [], ...e }));
     },
 
     // Newest first. Every given criterion must match:
@@ -257,7 +275,7 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
         }
       }
       return {
-        entries: matches.slice(offset, offset + limit),
+        entries: matches.slice(offset, offset + limit).map((e) => ({ audit: [], ...e })),
         total: matches.length,
         summary: summarize(matches),
         limit,
@@ -265,14 +283,24 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
       };
     },
 
-    // Changes the amounts of a saved invoice (the person corrected them); the totals follow.
-    async update(owner, id, input = {}) {
+    // Changes the amounts of a saved invoice (the person corrected them); the totals follow, and
+    // the change is added to the audit trail under `by` (default: the owner).
+    async update(owner, id, input = {}, { by } = {}) {
       const entry = await this.get(owner, id);
       if (!entry) return null;
+      const worked = work(input);
+      const iso = new Date(now()).toISOString();
       const next = {
         ...entry,
-        ...work(input),
-        updatedAt: new Date(now()).toISOString(),
+        ...worked,
+        updatedAt: iso,
+        audit: withEdit(entry.audit, {
+          at: iso,
+          by: by ?? entry.owner,
+          before: entry,
+          after: worked,
+          nowMs: now(),
+        }),
       };
       entries.set(id, next);
       await persist();

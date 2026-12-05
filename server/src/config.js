@@ -60,6 +60,9 @@ export function loadConfig(env = process.env) {
   return {
     port: Number(env.PORT) || 4000,
     production,
+    // A folder holding the built web app (client/dist). When set, the server also serves the web
+    // app itself, so one process is the whole product. The desktop app uses this.
+    staticDir: env.STATIC_DIR ? path.resolve(env.STATIC_DIR) : '',
     // How many proxies sit in front of the server (a load balancer, nginx). Needed so the per-IP
     // limits see the visitor's address and not the proxy's. Leave unset when there is none.
     trustProxy: positiveInt(env.TRUST_PROXY, 0),

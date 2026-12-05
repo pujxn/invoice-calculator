@@ -12,3 +12,5 @@ test-screenshots/
 e2e/.screenshots/
 client/dist-native/
 server/data/
+desktop/stage/
+dist-desktop/
