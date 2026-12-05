@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import { createSmsProvider } from './sms/index.js';
 import { createOtpService } from './auth/otpService.js';
@@ -149,6 +150,16 @@ export function createApp(config, deps = {}) {
 
   // An unknown /api address answers in JSON like everything else, not with an HTML page.
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
+
+  // Optionally serve the built web app too (STATIC_DIR). Any other address gets index.html so the
+  // app's own routes (/history, /agents ...) work on reload.
+  if (config.staticDir) {
+    app.use(express.static(config.staticDir, { index: 'index.html' }));
+    app.get('*', (req, res, next) => {
+      if (path.extname(req.path)) return next();
+      res.sendFile(path.join(config.staticDir, 'index.html'));
+    });
+  }
 
   // Malformed JSON and other errors get the same { error } shape as the rest of the API.
   // eslint-disable-next-line no-unused-vars

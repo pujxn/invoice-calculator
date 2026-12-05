@@ -20,3 +20,55 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
+
+  # The Windows app: build the installer on a Windows machine, test the packaged app, and keep
+  # the installer as a download on the run (Actions tab, the run, Artifacts at the bottom).
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The desktop tools (Electron's downloader) need Node 22.12 or newer.
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the installer
+        run: npm run desktop:dist
+      - name: Check the installer and the unpacked app exist
+        shell: pwsh
+        run: |
+          Get-ChildItem dist-desktop | Format-Table Name, Length
+          $installer = Get-ChildItem dist-desktop -Filter 'Ledgerly-Setup-*.exe'
+          if (-not $installer) { throw 'No installer was built.' }
+          if ($installer.Length -lt 50MB) { throw "Installer is only $($installer.Length) bytes." }
+          if (-not (Test-Path dist-desktop/win-unpacked/Ledgerly.exe)) { throw 'No Ledgerly.exe.' }
+      - name: Test the packaged app (real window, real OCR)
+        env:
+          LEDGERLY_EXE: ${{ github.workspace }}\dist-desktop\win-unpacked\Ledgerly.exe
+        run: npm run test:desktop:ci
+      - name: Install it silently and open it once
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem dist-desktop -Filter 'Ledgerly-Setup-*.exe').FullName
+          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ledgerly\Ledgerly.exe'
+          if (-not (Test-Path $exe)) { throw "Not installed at $exe" }
+          # The installer may start the app itself; close it so the test below owns the window.
+          Get-Process Ledgerly -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          $data = Join-Path $env:RUNNER_TEMP 'ledgerly-smoke'
+          $env:LEDGERLY_USER_DATA = $data
+          $env:LEDGERLY_SMOKE = '1'
+          $env:LEDGERLY_PORT = '4399'
+          $p = Start-Process -FilePath $exe -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The installed app did not finish its start-up check.' }
+          $log = Get-Content (Join-Path $data 'logs\ledgerly.log') -Raw
+          Write-Host $log
+          if ($p.ExitCode -ne 0 -or $log -notmatch 'LEDGERLY_SMOKE_OK') { throw "Start-up check failed (exit $($p.ExitCode))." }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ledgerly-Windows-installer
+          path: dist-desktop/Ledgerly-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
