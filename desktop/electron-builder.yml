@@ -1,0 +1,31 @@
+# How the Windows installer is built. Run with: npm run desktop:dist (see the README).
+# `directories.app` is the staged copy made by scripts/desktop-stage.mjs.
+appId: com.ledgerly.desktop
+productName: Ledgerly
+copyright: Ledgerly
+directories:
+  app: stage
+  buildResources: build
+  output: ../dist-desktop
+# The server's OCR engine and image library are easier to run from plain files than from an
+# archive, and the installer stays a normal size.
+asar: false
+# Everything native (sharp) ships ready-made for this Electron, so nothing is compiled.
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: Ledgerly-Setup-${version}.exe
+nsis:
+  # One click: double-click the installer and it installs for the current person (no admin
+  # password), adds a Start menu entry and a desktop shortcut, and starts Ledgerly.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Ledgerly
+  runAfterFinish: true
+  # Uninstalling removes the app but keeps the person's agents and history.
+  deleteAppDataOnUninstall: false
