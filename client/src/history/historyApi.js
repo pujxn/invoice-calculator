@@ -2,22 +2,14 @@ import { api } from '../api.js';
 
 // Saved invoice history (server/src/history). Every call needs the sign-in token.
 // An entry is { id, agentId, createdAt, updatedAt, debit, credit, net, netRounded, type,
-// imageRef, method, read, marks }. Amounts are exact decimal strings in rupees.
+// imageRef, method }. Amounts are exact decimal strings in rupees.
 
 // Saves an invoice. Saving the same picture (imageRef) again updates its record.
-// `read` is what the reader first found ({ debit, credit }); the server uses it to mark each
-// amount as ticked (kept as read) or corrected.
-export const saveHistoryEntry = ({ debit, credit, imageRef, method, read }, token) =>
+export const saveHistoryEntry = ({ debit, credit, imageRef, method }, token) =>
   api('/history', {
     method: 'POST',
     token,
-    body: {
-      debit,
-      credit,
-      ...(imageRef ? { imageRef } : {}),
-      ...(method ? { method } : {}),
-      ...(read ? { read } : {}),
-    },
+    body: { debit, credit, ...(imageRef ? { imageRef } : {}), ...(method ? { method } : {}) },
   });
 
 export const updateHistoryEntry = (id, { debit, credit }, token) =>

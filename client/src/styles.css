@@ -692,18 +692,61 @@ select {
   color: var(--text);
 }
 
-.history-filters .date-row {
+.history-filters .date-row,
+.export-panel .date-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
 
-.history-filters .date-row > div {
+.history-filters .date-row > div,
+.export-panel .date-row > div {
   min-width: 0;
 }
 
-.history-filters .date-row input {
+.history-filters .date-row input,
+.export-panel .date-row input {
   min-width: 0;
+}
+
+/* --- Export (CSV, Excel, PDF) --- */
+.export-panel {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 0.5rem solid var(--good-text);
+  border-radius: var(--radius);
+}
+
+.export-panel h2 {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-base);
+}
+
+.export-panel .hint {
+  margin: 0 0 0.75rem;
+}
+
+.quick-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.export-actions {
+  margin-top: 0.75rem;
+}
+
+.export-status {
+  min-height: 0;
+}
+
+.export-done {
+  margin: 0.75rem 0 0;
+  color: var(--good-text);
+  font-weight: 600;
 }
 
 .clear-filters {
@@ -789,6 +832,74 @@ select {
 .details dd {
   margin: 0;
   color: var(--text-muted);
+}
+
+/* --- Edit history of one saved invoice --- */
+.audit {
+  margin-top: 1.5rem;
+}
+
+.audit-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit-event {
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 0.5rem solid var(--rose);
+  border-radius: var(--radius);
+}
+
+.audit-event.read {
+  border-left-color: var(--good-text);
+}
+
+.audit-event.edited {
+  border-left-color: var(--primary);
+}
+
+.audit-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.audit-meta {
+  margin: 0.1rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.audit-changes {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit-field {
+  font-weight: 600;
+}
+
+.audit-old {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.audit-new {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.edited-flag {
+  margin-left: 0.5rem;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .save-status {

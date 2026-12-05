@@ -2,14 +2,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHistoryStore } from '../src/history/store.js';
 import { summarize } from '../src/agents/totals.js';
+import sharp from 'sharp';
 import { startTestApp } from './helpers.js';
 
 const ME = '+919876543210';
 const PIC = 'a'.repeat(32);
-const PIC2 = 'b'.repeat(32);
 
 // The whiteboard's marks: what the reader found is crossed out when the person corrected it, and
-// ticked when it was kept. The store works the marks out; nobody can send them.
+// ticked when it was kept. The store works the marks out from the audit trail (the reading the
+// server remembered, never one sent by the browser); nobody can send them.
+const reading = (debit, credit) => ({
+  provider: 'ocr',
+  at: '2026-11-10T11:59:00.000Z',
+  debit,
+  credit,
+});
 
 test('an amount left as read is ticked, a changed one is corrected', async () => {
   const store = createHistoryStore();
@@ -18,7 +25,7 @@ test('an amount left as read is ticked, a changed one is corrected', async () =>
     credit: '7000',
     imageRef: PIC,
     method: 'ocr',
-    read: { debit: '5060', credit: '7000.00' },
+    reading: reading('5060', '7000.00'),
   });
   assert.deepEqual(entry.read, { debit: '5060.00', credit: '7000.00' });
   assert.deepEqual(entry.marks, { debit: 'corrected', credit: 'ticked' });
@@ -26,10 +33,11 @@ test('an amount left as read is ticked, a changed one is corrected', async () =>
 
 test('a side with no amount before or after has no mark; a typed-in amount counts as corrected', async () => {
   const store = createHistoryStore();
-  const none = (await store.save(ME, { debit: '900', read: { debit: '900', credit: '' } })).entry;
+  const none = (await store.save(ME, { debit: '900', reading: reading('900', null) })).entry;
   assert.deepEqual(none.marks, { debit: 'ticked', credit: null });
-  const typed = (await store.save(ME, { debit: '900', credit: '40', read: { debit: '900' } }))
-    .entry;
+  const typed = (
+    await store.save(ME, { debit: '900', credit: '40', reading: reading('900', null) })
+  ).entry;
   assert.deepEqual(typed.marks, { debit: 'ticked', credit: 'corrected' });
   assert.equal(typed.read.credit, '');
 });
@@ -39,7 +47,7 @@ test('typing the reading another way (commas, trailing zeros) is still ticked', 
   const { entry } = await store.save(ME, {
     debit: '1,25,000.0',
     credit: '0',
-    read: { debit: '125000', credit: '' },
+    reading: reading('125000', null),
   });
   assert.deepEqual(entry.marks, { debit: 'ticked', credit: null });
 });
@@ -49,10 +57,12 @@ test('no reading (typed by hand, or saved before marks) means no marks', async (
   const { entry } = await store.save(ME, { debit: '10', method: 'manual' });
   assert.equal(entry.read, null);
   assert.equal(entry.marks, null);
-  const garbage = (await store.save(ME, { debit: '10', read: 'five' })).entry;
-  assert.equal(garbage.read, null);
-  const odd = (await store.save(ME, { debit: '10', read: { debit: 'abc', credit: -5 } })).entry;
-  assert.deepEqual(odd.read, { debit: '', credit: '' }, 'an unreadable reading counts as nothing');
+  // Nothing the browser sends can make a reading or marks appear.
+  const sent = (
+    await store.save(ME, { debit: '10', read: { debit: '1' }, marks: { debit: 'ticked' } })
+  ).entry;
+  assert.equal(sent.read, null);
+  assert.equal(sent.marks, null);
 });
 
 test('a later correction updates the marks but keeps the first reading', async () => {
@@ -61,7 +71,7 @@ test('a later correction updates the marks but keeps the first reading', async (
     debit: '5060',
     credit: '0',
     imageRef: PIC,
-    read: { debit: '5060', credit: '' },
+    reading: reading('5060', null),
   });
   assert.equal(entry.marks.debit, 'ticked');
   const fixed = await store.update(ME, entry.id, { debit: '5000', credit: '0' });
@@ -74,7 +84,7 @@ test('a later correction updates the marks but keeps the first reading', async (
     debit: '5000',
     credit: '0',
     imageRef: PIC,
-    read: { debit: '1', credit: '' },
+    reading: reading('1', null),
   });
   assert.equal(again.created, false);
   assert.equal(again.entry.read.debit, '5060.00');
@@ -92,28 +102,47 @@ test('totals count the invoices where something was corrected', () => {
   assert.equal(s.corrected, 1);
 });
 
-test('the API works the marks out, ignores marks sent by the caller, and the superadmin sees them', async () => {
+const png = () =>
+  sharp({ create: { width: 64, height: 48, channels: 3, background: '#fff' } })
+    .png()
+    .toBuffer();
+
+const vision = (answer) => ({
+  name: 'fake',
+  model: 'fake-1',
+  async extract() {
+    return answer;
+  },
+});
+
+test('the API works the marks out from what the server read, ignores marks sent by the caller, and the superadmin sees them', async () => {
   const BOSS = '+919876500001';
-  const app = await startTestApp({ env: { SUPERADMIN_PHONES: BOSS } });
+  const ASHA = '+919876500002';
+  const app = await startTestApp({
+    env: { SUPERADMIN_PHONES: BOSS },
+    vision: vision({
+      readable: true,
+      debit: '8800',
+      credit: '9000',
+      confidence: 'high',
+      notes: '',
+    }),
+  });
   try {
-    const asha = '+919876500002';
-    app.app.locals.store.saveAgent({ phone: asha, name: 'Asha' });
-    const code = async (phone) => {
-      await app.call('POST', '/api/auth/request-otp', { body: { phone } });
-      const c = app.sent.filter((m) => m.to === phone).at(-1).code;
-      const v = await app.call('POST', '/api/auth/verify-otp', { body: { phone, code: c } });
-      app.advance(31_000);
-      return v.body.token;
-    };
-    const token = await code(asha);
+    app.app.locals.store.saveAgent({ phone: ASHA, name: 'Asha' });
+    const token = await app.signIn(ASHA);
+    const up = await app.upload(token, await png(), { filename: 'inv.png', type: 'image/png' });
+    const read = await app.call('POST', `/api/invoices/${up.body.id}/extract`, { token });
+    assert.equal(read.status, 200);
+
     const saved = await app.call('POST', '/api/history', {
       token,
       body: {
         debit: '8500',
         credit: '9000',
-        imageRef: PIC2,
-        method: 'mock',
-        read: { debit: '8800', credit: '9000' },
+        imageRef: read.body.invoiceId,
+        method: 'ocr',
+        read: { debit: '8500', credit: '9000' }, // ignored: only the server's own reading counts
         marks: { debit: 'ticked', credit: 'ticked' },
       },
     });
@@ -130,9 +159,11 @@ test('the API works the marks out, ignores marks sent by the caller, and the sup
       token,
       body: { debit: '8500', credit: '9000' },
     });
+    const listed = await app.call('GET', '/api/history', { token });
+    assert.deepEqual(listed.body.entries[0].marks, { debit: 'corrected', credit: 'ticked' });
 
-    const boss = await code(BOSS);
-    const detail = await app.call('GET', `/api/agents/${encodeURIComponent(asha)}`, {
+    const boss = await app.signIn(BOSS);
+    const detail = await app.call('GET', `/api/agents/${encodeURIComponent(ASHA)}`, {
       token: boss,
     });
     assert.deepEqual(detail.body.entries[0].marks, { debit: 'corrected', credit: 'ticked' });

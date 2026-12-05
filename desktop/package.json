@@ -1,0 +1,16 @@
+{
+  "name": "ledgerly-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Ledgerly for Windows (Electron)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -87,7 +87,6 @@ describe('saving to history from the final amount screen', () => {
       credit: '400.00',
       imageRef: PIC,
       method: 'ocr',
-      read: { debit: '1250.50', credit: '400.00' },
     });
     expect(posts[0][1].headers.Authorization).toBe('Bearer tok-123');
     expect(within(status).getByRole('link', { name: 'View history' })).toHaveAttribute(

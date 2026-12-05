@@ -17,7 +17,7 @@ export function createCors({ origins }) {
 
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+    res.setHeader('Access-Control-Expose-Headers', 'Retry-After, Content-Disposition');
 
     if (req.method === 'OPTIONS' && req.headers['access-control-request-method']) {
       // A preflight: answer it here, without signing in, and do not run the real route.

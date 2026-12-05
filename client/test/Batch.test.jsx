@@ -310,13 +310,7 @@ describe('batch upload', () => {
       await answer('b.jpg', '5', null);
       await waitFor(() => expect(historyApi.saveHistoryEntry).toHaveBeenCalledTimes(2));
       expect(historyApi.saveHistoryEntry).toHaveBeenCalledWith(
-        {
-          debit: '100',
-          credit: '30',
-          imageRef: 'id-a.jpg',
-          method: 'ocr',
-          read: { debit: '100', credit: '30' },
-        },
+        { debit: '100', credit: '30', imageRef: 'id-a.jpg', method: 'ocr' },
         'tok-123',
       );
       expect(await screen.findByText(/Saved to your history/)).toBeInTheDocument();
