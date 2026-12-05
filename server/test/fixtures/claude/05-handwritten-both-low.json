@@ -1,0 +1,39 @@
+{
+  "what": "Handwritten note: both amounts Low",
+  "image": "server/test/fixtures/ocr/handwritten-ruled-photo.jpg",
+  "response": {
+    "id": "msg_01Fixture0005",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "recorded-shape-fixture"
+      },
+      {
+        "type": "text",
+        "text": "{\"readable\":true,\"debit\":\"5190.00\",\"credit\":\"296208.00\",\"debit_confidence\":\"low\",\"credit_confidence\":\"low\",\"confidence\":\"medium\",\"notes\":\"Handwritten; please check each digit.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2140,
+      "output_tokens": 380,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0
+    }
+  },
+  "expect": {
+    "debit": "5190.00",
+    "credit": "296208.00",
+    "amountConfidence": {
+      "debit": "low",
+      "credit": "low"
+    },
+    "confidence": "medium",
+    "warnings": []
+  }
+}

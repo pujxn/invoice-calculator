@@ -1,0 +1,39 @@
+{
+  "what": "Invoice with no Debit or Credit: both empty, a warning, user types them",
+  "image": "docs/demo/demo-3-balanced.png",
+  "response": {
+    "id": "msg_01Fixture0010",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "recorded-shape-fixture"
+      },
+      {
+        "type": "text",
+        "text": "{\"readable\":true,\"debit\":null,\"credit\":null,\"debit_confidence\":null,\"credit_confidence\":null,\"confidence\":\"low\",\"notes\":\"No Debit or Credit total is printed.\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2140,
+      "output_tokens": 380,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0
+    }
+  },
+  "expect": {
+    "debit": null,
+    "credit": null,
+    "amountConfidence": {
+      "debit": null,
+      "credit": null
+    },
+    "confidence": "low",
+    "warnings": ["no_amounts"]
+  }
+}

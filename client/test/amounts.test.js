@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMOUNT_HINT, checkAmount } from '../src/invoices/amounts.js';
+import { AMOUNT_HINT, FLAG_TEXT, checkAmount, flagHint } from '../src/invoices/amounts.js';
 
 describe('checkAmount', () => {
   it.each([
@@ -64,5 +64,13 @@ describe('checkAmount', () => {
     expect(AMOUNT_HINT).toMatch(/15 digits/);
     expect(AMOUNT_HINT).toMatch(/12 decimal places/);
     expect(AMOUNT_HINT).toMatch(/₹/);
+  });
+});
+
+describe('flagHint', () => {
+  it('only the free OCR claims that every reading agreed', () => {
+    expect(flagHint('high', 'ocr')).toBe(FLAG_TEXT.high.hint);
+    expect(flagHint('high', 'claude')).toBe('The AI was sure of this amount.');
+    expect(flagHint('low', 'claude')).toBe(FLAG_TEXT.low.hint);
   });
 });
