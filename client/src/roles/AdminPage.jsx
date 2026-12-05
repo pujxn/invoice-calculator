@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAmount, LABELS } from '@ledgerly/money';
 import { useAuth } from '../auth/AuthContext.jsx';
+import ExportPanel from '../export/ExportPanel.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
 import useDocumentTitle from '../useDocumentTitle.js';
 import useFocusOnMount from '../useFocusOnMount.js';
@@ -101,6 +102,7 @@ export default function AdminPage() {
           </p>
         )}
         {data && <Totals summary={data.total} title="Overall total, all agents" />}
+        {data && <ExportPanel base="/agents/export" what="every agent’s invoices" withDates />}
 
         <h2>Add an agent</h2>
         <form className="add-agent" onSubmit={add} noValidate>

@@ -12,6 +12,12 @@ export function dayStart(day) {
   return date.getMonth() === Number(m[2]) - 1 ? date.toISOString() : '';
 }
 
+// A date as the "2026-11-19" a date box holds, on the person's own calendar.
+export function localDay(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 // Last moment of that local day as an ISO time.
 export function dayEnd(day) {
   const start = dayStart(day);

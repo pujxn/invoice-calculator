@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { runExport } from '../export/run.js';
 import { HistoryError, isValidId } from './store.js';
 
 // Saved invoice history. Every route needs a signed-in user and only ever touches that user's own
@@ -7,6 +8,7 @@ import { HistoryError, isValidId } from './store.js';
 //   POST   /api/history        { debit, credit, imageRef?, method? }  save (201), or update the
 //                              record already saved for the same picture (200)
 //   GET    /api/history        ?q=&type=&from=&to=&limit=&offset=     { entries, total, limit, offset }
+//   GET    /api/history/export ?format=csv|xlsx|pdf &q=&type=&from=&to=&tz=   every match as a file
 //   GET    /api/history/:id    one entry, or 404
 //   PATCH  /api/history/:id    { debit, credit }                      the corrected entry, or 404
 //   DELETE /api/history/:id    { ok: true }, or 404
@@ -81,6 +83,20 @@ export function createHistoryRouter({ store, requireAuth }) {
       });
       res.json({ entries: entries.map(publicEntry), total, limit, offset });
     }),
+  );
+
+  // The same search as the list, but every match (not one page) written as a CSV, Excel or PDF file
+  // with the totals. `tz` (e.g. Asia/Kolkata) is the time zone the times are written in.
+  router.get(
+    '/export',
+    requireAuth,
+    guard((req, res) =>
+      runExport(res, {
+        query: req.query,
+        scope: 'own',
+        search: (criteria) => store.search(owner(req), criteria),
+      }),
+    ),
   );
 
   async function find(req, res, next) {
