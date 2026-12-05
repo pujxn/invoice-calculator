@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
 import AuditTrail from '../history/AuditTrail.jsx';
 import { formatWhen } from '../history/dates.js';
+import ReadMark from '../history/ReadMark.jsx';
 import { deleteHistoryEntry, getHistoryEntry } from '../history/historyApi.js';
 import { whenSaved } from '../history/inflight.js';
 import { describeEntry, METHOD_LABELS } from '../history/labels.js';
@@ -128,11 +129,25 @@ export default function HistoryEntryPage() {
                 <tbody>
                   <tr>
                     <th scope="row">Debit</th>
-                    <td className="num">{money(entry.debit)}</td>
+                    <td className="num">
+                      {money(entry.debit)}
+                      {entry.marks && (
+                        <ReadMark field="debit" mark={entry.marks.debit} was={entry.read?.debit} />
+                      )}
+                    </td>
                   </tr>
                   <tr>
                     <th scope="row">Minus Credit</th>
-                    <td className="num">{money(entry.credit)}</td>
+                    <td className="num">
+                      {money(entry.credit)}
+                      {entry.marks && (
+                        <ReadMark
+                          field="credit"
+                          mark={entry.marks.credit}
+                          was={entry.read?.credit}
+                        />
+                      )}
+                    </td>
                   </tr>
                 </tbody>
                 <tfoot>

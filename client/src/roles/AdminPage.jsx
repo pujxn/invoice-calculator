@@ -32,6 +32,12 @@ export function AgentFigures({ agent }) {
         <dt>Invoices</dt>
         <dd>{agent.count}</dd>
       </div>
+      {typeof agent.corrected === 'number' && agent.count > 0 && (
+        <div>
+          <dt>Corrected</dt>
+          <dd data-testid="agent-corrected">{agent.corrected}</dd>
+        </div>
+      )}
     </dl>
   );
 }

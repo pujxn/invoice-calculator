@@ -1,10 +1,18 @@
+import { formatAmount } from '@ledgerly/money';
 import { AMOUNT_HINT, FLAG_TEXT, amountFlag, checkAmount } from './amounts.js';
 
 // The two boxes for the Debit and Credit amounts, with their checks. Used on the review screen
 // and again on the result screen, so the amounts can be changed in either place.
 // `result` is what was read from the picture; `values` are the (possibly edited) texts.
 // Each amount that was read carries a flag: High confidence (green) or Low confidence (pink,
-// please double-check). The flag goes once the person changes the amount.
+// please double-check). The flag goes once the person changes the amount, and the reading is then
+// shown crossed out under the box (the whiteboard's cross).
+
+// The reading as clean text ("" for nothing read), to compare with what is typed.
+const readText = (read) => {
+  const checked = checkAmount(read ?? '');
+  return checked.ok ? checked.value : '';
+};
 export default function AmountFields({ result, values, onChange, idPrefix = 'amount' }) {
   const manual = result.provider === 'manual';
   return (
@@ -14,6 +22,7 @@ export default function AmountFields({ result, values, onChange, idPrefix = 'amo
         const label = field === 'debit' ? 'Debit' : 'Credit';
         const missing = !manual && result[field] === null && values[field] === '';
         const flag = amountFlag(result, field, values[field]);
+        const corrected = !manual && check.ok && check.value !== readText(result[field]);
         const flagId = `${idPrefix}-${field}-flag`;
         return (
           <div className="field" key={field}>
@@ -38,6 +47,18 @@ export default function AmountFields({ result, values, onChange, idPrefix = 'amo
               className={flag ? `flagged-${flag}` : undefined}
               aria-describedby={`${idPrefix}-${field}-hint${flag ? ` ${flagId}` : ''}`}
             />
+            {corrected && (
+              <p className="read-line" data-testid={`${field}-was`}>
+                {result[field] ? (
+                  <>
+                    The reading was <s>{formatAmount(result[field], { exact: true })}</s>. What you
+                    typed counts.
+                  </>
+                ) : (
+                  'Nothing was read here. What you typed counts.'
+                )}
+              </p>
+            )}
             {flag && (
               <p id={flagId} className={`flag-hint ${flag}`}>
                 {FLAG_TEXT[flag].hint}

@@ -216,6 +216,33 @@ describe('Agents page (superadmin)', () => {
     expect(api.mock.calls.length).toBeGreaterThan(2);
   });
 
+  it('shows the whiteboard marks on an agent’s list: crossed-out reading, tick, and corrected count', async () => {
+    boot({
+      'GET /agents/%2B919876500002?limit=50&offset=0': [
+        200,
+        {
+          agent: agent({ corrected: 1 }),
+          total: 2,
+          entries: [
+            entry({
+              read: { debit: '1250.60', credit: '400.00' },
+              marks: { debit: 'corrected', credit: 'ticked' },
+            }),
+            entry({ id: 'ent_2', read: null, marks: null }),
+          ],
+        },
+      ],
+    });
+    renderApp('/admin/agents/%2B919876500002');
+    await screen.findByRole('heading', { name: 'Asha Rao' });
+    const [first, second] = screen.getAllByTestId('entry');
+    expect(within(first).getByTestId('debit-mark')).toHaveTextContent('read ₹1,250.60, corrected');
+    expect(within(first).getByTestId('debit-mark').querySelector('s')).toBeInTheDocument();
+    expect(within(first).getByTestId('credit-mark')).toHaveTextContent('as read');
+    expect(within(second).queryByTestId('debit-mark')).toBeNull(); // older or typed by hand: no marks
+    expect(screen.getByTestId('totals-corrected')).toHaveTextContent('1');
+  });
+
   it('opens one agent’s list, read only', async () => {
     boot({
       'GET /agents/%2B919876500002?limit=50&offset=0': [
