@@ -4,6 +4,7 @@ import { formatAmount } from '@ledgerly/money';
 import { ApiError } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
+import AuditTrail from '../history/AuditTrail.jsx';
 import { formatWhen } from '../history/dates.js';
 import { deleteHistoryEntry, getHistoryEntry } from '../history/historyApi.js';
 import { whenSaved } from '../history/inflight.js';
@@ -15,7 +16,7 @@ import useDocumentTitle from '../useDocumentTitle.js';
 // is kept and the page says so.
 export default function HistoryEntryPage() {
   const { id } = useParams();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const navigate = useNavigate();
   useDocumentTitle('Saved invoice');
   const headingRef = useRef(null);
@@ -167,6 +168,8 @@ export default function HistoryEntryPage() {
                 )}
               </dd>
             </dl>
+
+            <AuditTrail audit={entry.audit} me={user?.phone} />
 
             <p className="hint copy-status" role="status">
               {copy === 'copied' && 'Copied to the clipboard.'}
