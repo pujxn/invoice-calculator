@@ -199,6 +199,16 @@ test('search and filter through the query string', () =>
       'empty means no filter',
     );
 
+    // Sorting by size, and the summary of every match.
+    assert.deepEqual(await nets('?sort=largest'), ['850.00', '675.50', '0.00']);
+    assert.deepEqual(await nets('?sort=smallest'), ['0.00', '675.50', '850.00']);
+    assert.deepEqual(await nets('?sort=oldest'), ['850.00', '675.50', '0.00']);
+    const summed = (await list(app, token, '?type=debit&from=2023-11-14')).body.summary;
+    assert.deepEqual(
+      [summed.count, summed.debit, summed.credit, summed.net],
+      [1, '1250.00', '400.00', '850.00'],
+    );
+
     const page = await list(app, token, '?limit=2&offset=1');
     assert.deepEqual([page.body.total, page.body.limit, page.body.offset], [3, 2, 1]);
     assert.deepEqual(
@@ -213,6 +223,7 @@ test('a filter that makes no sense is a 400', () =>
       ['?from=yesterday', 'from'],
       ['?to=2023-02-30', 'to'],
       ['?type=sideways', 'type'],
+      ['?sort=sideways', 'sort'],
       ['?from=2023-11-16&to=2023-11-14', 'from'],
     ]) {
       const res = await list(app, token, query);

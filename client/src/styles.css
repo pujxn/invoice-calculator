@@ -692,17 +692,23 @@ select {
   color: var(--text);
 }
 
-.history-filters .date-row {
+.history-filters .filter-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
 
-.history-filters .date-row > div {
+/* Show and Sort have long names, so they stack on the narrowest phones. */
+.history-filters .filter-row.choices {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.history-filters .filter-row > div {
   min-width: 0;
 }
 
-.history-filters .date-row input {
+.history-filters .filter-row input,
+.history-filters .filter-row select {
   min-width: 0;
 }
 
@@ -1249,4 +1255,15 @@ select {
 
 .batch-amounts .field + .field {
   margin-top: 0; /* the two boxes sit side by side, so line up their tops */
+}
+
+/* The superadmin's "all invoices" list: who saved each one. */
+.history-agent {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.matching-total {
+  margin-top: 1rem;
 }

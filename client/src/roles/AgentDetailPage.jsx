@@ -55,6 +55,11 @@ export default function AgentDetailPage() {
               {!data.agent.active && ' · Removed: cannot sign in, list kept'}
             </p>
             <Totals summary={data.agent} title={`${data.agent.name}’s total`} />
+            <p>
+              <Link to={`/admin/invoices?agent=${encodeURIComponent(data.agent.phone)}`}>
+                Search and filter {data.agent.name}’s invoices
+              </Link>
+            </p>
             {entries.length === 0 ? (
               <p className="empty">This agent has not saved any invoices yet.</p>
             ) : (

@@ -101,6 +101,9 @@ export default function AdminPage() {
           </p>
         )}
         {data && <Totals summary={data.total} title="Overall total, all agents" />}
+        <p>
+          <Link to="/admin/invoices">Search and filter every agent’s invoices</Link>
+        </p>
 
         <h2>Add an agent</h2>
         <form className="add-agent" onSubmit={add} noValidate>

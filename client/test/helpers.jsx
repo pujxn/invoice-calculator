@@ -8,6 +8,7 @@ import HomePage from '../src/pages/HomePage.jsx';
 import RequireRole from '../src/roles/RequireRole.jsx';
 import AdminPage from '../src/roles/AdminPage.jsx';
 import AgentDetailPage from '../src/roles/AgentDetailPage.jsx';
+import AllInvoicesPage from '../src/roles/AllInvoicesPage.jsx';
 import HistoryPage from '../src/pages/HistoryPage.jsx';
 import HistoryEntryPage from '../src/pages/HistoryEntryPage.jsx';
 
@@ -29,13 +30,14 @@ function defaultHistory(key, init) {
 }
 
 // Stubs fetch with a router: handlers is { 'METHOD /path': (body, headers) => [status, json] }.
+// `fallback(key)` may answer any request with no handler of its own (return a handler or null).
 // Returns the mock so tests can inspect calls.
 export function stubApi(handlers) {
   const mock = vi.fn(async (url, init = {}) => {
     const key = `${init.method || 'GET'} ${url.replace(/^\/api/, '')}`;
     // Saving to the history happens by itself on the final amount screen, so unless a test
     // brings its own handler, these answer like a working server.
-    const handler = handlers[key] ?? defaultHistory(key, init);
+    const handler = handlers[key] ?? defaultHistory(key, init) ?? handlers.fallback?.(key);
     if (!handler) throw new Error(`Unexpected request: ${key}`);
     const body = init.body ? JSON.parse(init.body) : undefined;
     const result = typeof handler === 'function' ? handler(body, init.headers || {}) : handler;
@@ -77,6 +79,7 @@ export function renderApp(route = '/') {
             </Route>
             <Route element={<RequireRole role="superadmin" />}>
               <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin/invoices" element={<AllInvoicesPage />} />
               <Route path="/admin/agents/:phone" element={<AgentDetailPage />} />
             </Route>
           </Route>

@@ -15,6 +15,13 @@ export const TYPE_OPTIONS = [
   { value: 'balanced', label: 'Balanced' },
 ];
 
+export const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'largest', label: 'Largest amount first' },
+  { value: 'smallest', label: 'Smallest amount first' },
+];
+
 // The words and figures for a saved entry, worked out here from its Debit and Credit with the
 // same code as the final amount screen, so a saved invoice reads exactly as it did then.
 // Returns the describeResult() fields, or null if the entry's amounts are somehow not valid.

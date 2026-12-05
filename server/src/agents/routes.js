@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { normalizePhone } from '../auth/phone.js';
+import { HistoryError } from '../history/store.js';
 import { summarize } from './totals.js';
 
 const MAX_NAME = 60;
@@ -149,5 +150,62 @@ export function createMyTotalsRouter({ requireAgent, history }) {
       .then((entries) => res.json(summarize(entries)))
       .catch(next);
   });
+  return router;
+}
+
+// Superadmin only: search and filter the saved invoices of every agent (or one) at once.
+//
+//   GET /api/all-invoices  ?agent=&q=&type=&from=&to=&sort=&limit=&offset=
+//                          { entries, total, summary, limit, offset }
+//
+// `agent` is one agent's mobile number (a removed agent's list can still be searched); leave it
+// out for every agent. The other filters work as on /api/history. Each entry also carries
+// `agentPhone` and `agentName` (the name is null for a number that is no longer on file).
+// `summary` adds up every match exactly, not just the page returned.
+export function createAllInvoicesRouter({ requireSuperadmin, store, history }) {
+  const router = Router();
+  const text = (v) => (typeof v === 'string' ? v : undefined);
+
+  router.get('/', requireSuperadmin, async (req, res, next) => {
+    try {
+      let owner = null;
+      const agentText = text(req.query.agent);
+      if (agentText) {
+        const phone = normalizePhone(agentText);
+        if (!phone)
+          return res
+            .status(400)
+            .json({ error: 'That agent’s number is not valid.', field: 'agent' });
+        if (!store.getAgent(phone)) return res.status(404).json({ error: 'No such agent.' });
+        owner = phone;
+      }
+      const { entries, total, summary, limit, offset } = await history.filter(owner, {
+        q: text(req.query.q),
+        type: text(req.query.type),
+        from: text(req.query.from),
+        to: text(req.query.to),
+        sort: text(req.query.sort),
+        limit: text(req.query.limit),
+        offset: text(req.query.offset),
+      });
+      res.json({
+        entries: entries.map((entry) => ({
+          ...publicEntry(entry),
+          agentPhone: entry.owner,
+          agentName: store.getAgent(entry.owner)?.name ?? null,
+        })),
+        total,
+        summary,
+        limit,
+        offset,
+      });
+    } catch (err) {
+      if (!(err instanceof HistoryError)) return next(err);
+      res
+        .status(err.status)
+        .json({ error: err.message, ...(err.field ? { field: err.field } : {}) });
+    }
+  });
+
   return router;
 }
