@@ -12,6 +12,12 @@ const WEB_PORT = 5273;
 // pictures with the free OCR and has no AI key, so "AI unavailable" is the true state.
 const OCR_API_PORT = 4101;
 const OCR_WEB_PORT = 5274;
+// A third pair for the AI specs (ai.spec.js): the API has an AI key and talks to a fake Anthropic
+// API (e2e/stub-anthropic.mjs) over real HTTP, so the real SDK path is used without a real key.
+const AI_API_PORT = 4102;
+const AI_WEB_PORT = 5275;
+const STUB_API_PORT = 4199;
+const STUB_CONTROL_PORT = 4198;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -29,17 +35,17 @@ export default defineConfig({
   projects: [
     {
       name: 'phone',
-      testIgnore: /ocr\.spec\.js/,
+      testIgnore: /(ocr|ai)\.spec\.js/,
       use: { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true },
     },
     {
       name: 'small-phone',
-      testIgnore: /ocr\.spec\.js/,
+      testIgnore: /(ocr|ai)\.spec\.js/,
       use: { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true },
     },
     {
       name: 'desktop',
-      testIgnore: /ocr\.spec\.js/,
+      testIgnore: /(ocr|ai)\.spec\.js/,
       use: { viewport: { width: 1280, height: 720 } },
     },
     // Local-OCR specs only, on the same three screen sizes. Project names start with "ocr" (the
@@ -54,6 +60,21 @@ export default defineConfig({
       timeout: 90_000,
       use: {
         baseURL: `http://localhost:${OCR_WEB_PORT}`,
+        viewport,
+        isMobile: touch,
+        hasTouch: touch,
+      },
+    })),
+    // AI specs only, on a phone and a desktop window. Names start with "ai" (the helpers then use
+    // that API and its log).
+    ...[
+      ['ai-phone', { width: 390, height: 664 }, true],
+      ['ai-desktop', { width: 1280, height: 720 }, false],
+    ].map(([name, viewport, touch]) => ({
+      name,
+      testMatch: /ai\.spec\.js/,
+      use: {
+        baseURL: `http://localhost:${AI_WEB_PORT}`,
         viewport,
         isMobile: touch,
         hasTouch: touch,
@@ -114,6 +135,38 @@ export default defineConfig({
       command: `npm run dev -w client -- --port ${OCR_WEB_PORT} --strictPort`,
       env: { API_URL: `http://localhost:${OCR_API_PORT}` },
       url: `http://localhost:${OCR_WEB_PORT}`,
+      reuseExistingServer: false,
+    },
+    {
+      command: 'node e2e/stub-anthropic.mjs',
+      url: `http://127.0.0.1:${STUB_CONTROL_PORT}/health`,
+      reuseExistingServer: false,
+    },
+    {
+      command: 'node server/src/index.js > e2e/.server-ai.log 2>&1',
+      env: {
+        PORT: String(AI_API_PORT),
+        SMS_PROVIDER: 'console',
+        VISION_PROVIDER: 'ocr',
+        // Not a real key: it only has to look set. Every call goes to the fake API above.
+        ANTHROPIC_API_KEY: 'sk-ant-e2e-not-a-real-key',
+        ANTHROPIC_BASE_URL: `http://127.0.0.1:${STUB_API_PORT}`,
+        ANTHROPIC_TIMEOUT_SECONDS: '3',
+        AUTH_SECRET: 'e2e-secret',
+        SUPERADMIN_PHONES: SUPERADMINS.join(','),
+        AGENTS_FILE: path.join(tmpdir(), `invoice-calculator-e2e-agents-ai-${process.pid}.json`),
+        UPLOAD_DIR: path.join(tmpdir(), 'invoice-calculator-e2e-uploads-ai'),
+        HISTORY_FILE: 'memory',
+        AUTH_IP_REQUEST_LIMIT: '1000',
+        AUTH_IP_VERIFY_LIMIT: '1000',
+      },
+      url: `http://localhost:${AI_API_PORT}/api/health`,
+      reuseExistingServer: false,
+    },
+    {
+      command: `npm run dev -w client -- --port ${AI_WEB_PORT} --strictPort`,
+      env: { API_URL: `http://localhost:${AI_API_PORT}` },
+      url: `http://localhost:${AI_WEB_PORT}`,
       reuseExistingServer: false,
     },
   ],

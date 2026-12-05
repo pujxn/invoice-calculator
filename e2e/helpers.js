@@ -6,6 +6,8 @@ import { SUPERADMINS } from './superadmins.js';
 const SERVER_LOG = fileURLToPath(new URL('./.server.log', import.meta.url));
 // The local-OCR specs run against their own API (see playwright.config.js) with its own log.
 const OCR_SERVER_LOG = fileURLToPath(new URL('./.server-ocr.log', import.meta.url));
+// And the AI specs (ai.spec.js), whose API talks to a fake Anthropic API.
+const AI_SERVER_LOG = fileURLToPath(new URL('./.server-ai.log', import.meta.url));
 // Screenshots are for reviewing, not for the repo: they go to a git-ignored folder
 // (or wherever SCREENSHOT_DIR points).
 const SCREENSHOT_DIR = (
@@ -28,9 +30,13 @@ export function uniquePhone() {
 }
 
 // The API each project's pages talk to (see playwright.config.js).
-const API_PORTS = { default: 4100, ocr: 4101 };
-const apiBase = () =>
-  `http://localhost:${test.info().project.name.startsWith('ocr') ? API_PORTS.ocr : API_PORTS.default}`;
+const API_PORTS = { default: 4100, ocr: 4101, ai: 4102 };
+// Which API a project talks to: "ocr-..." and "ai-..." projects have their own, the rest share one.
+const apiKind = () => {
+  const name = test.info().project.name;
+  return name.startsWith('ocr') ? 'ocr' : name.startsWith('ai-') ? 'ai' : 'default';
+};
+const apiBase = () => `http://localhost:${API_PORTS[apiKind()]}`;
 
 async function apiCall(method, path, { token, body } = {}) {
   const res = await fetch(apiBase() + path, {
@@ -87,7 +93,7 @@ export async function registerAgent(phone, name = 'Test Agent') {
 export async function latestCode(phone) {
   let code;
   await expect(async () => {
-    const log = test.info().project.name.startsWith('ocr') ? OCR_SERVER_LOG : SERVER_LOG;
+    const log = { ocr: OCR_SERVER_LOG, ai: AI_SERVER_LOG, default: SERVER_LOG }[apiKind()];
     const lines = readFileSync(log, 'utf8')
       .split('\n')
       .filter((l) => l.includes(phone));

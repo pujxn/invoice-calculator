@@ -273,6 +273,11 @@ describe('when reading fails', () => {
     );
   });
 
+  it('says "1 second", not "1 seconds"', async () => {
+    await failWith(new ApiError(429, 'Busy.', { retryAfterSeconds: 1 }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Busy. Try again in 1 second.');
+  });
+
   it('turns long waits into minutes', async () => {
     await failWith(new ApiError(429, 'Too many.', { retryAfterSeconds: 1800 }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 30 minutes.');
@@ -345,7 +350,7 @@ describe('editing the amounts', () => {
   it('each box is described by its own hint', async () => {
     await uploadAPicture();
     await readIt();
-    expect(debit()).toHaveAccessibleDescription(/^\s*Every reading agreed on this amount\.$/);
+    expect(debit()).toHaveAccessibleDescription(/^\s*The AI was sure of this amount\.$/);
     await user().type(debit(), 'x');
     expect(debit()).toHaveAccessibleDescription(/number such as/);
     expect(debit()).toHaveAttribute('inputmode', 'decimal');
