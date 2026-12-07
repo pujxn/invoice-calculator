@@ -206,6 +206,10 @@ test('a new agent’s history starts empty, with a zero total', async ({ page })
 test('the new screens fit the screen, are touch friendly and pass the accessibility checks', async ({
   page,
 }) => {
+  // The Agents page lists every agent every earlier test added on this shared server, and axe
+  // checks all of it, so this test gets slower as the suite grows (11s, 21s, then over 30s on the
+  // third screen size in CI). Give it room instead of letting the suite size decide.
+  test.setTimeout(120_000);
   const phone = uniquePhone();
   await signInSuperadmin(page);
   await page.getByLabel('Name').fill('Asha Rao');
