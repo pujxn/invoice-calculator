@@ -94,7 +94,8 @@ describe('saving to history from the final amount screen', () => {
       '/history',
     );
     // The id is kept with the reading, so a reload does not save it again.
-    expect(JSON.parse(sessionStorage.getItem(KEY)).historyId).toBe(HISTORY_ID);
+    // (It is written by an effect that runs just after the "Saved" text shows, so wait for it.)
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(KEY)).historyId).toBe(HISTORY_ID));
   });
 
   it('a second invoice in the same session is a new record, not a correction of the first', async () => {
