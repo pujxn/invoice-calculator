@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { runExport } from '../export/run.js';
 import { HistoryError, isValidId } from './store.js';
 
 // Saved invoice history. Every route needs a signed-in user and only ever touches that user's own
@@ -7,13 +8,17 @@ import { HistoryError, isValidId } from './store.js';
 //   POST   /api/history        { debit, credit, imageRef?, method? }  save (201), or update the
 //                              record already saved for the same picture (200)
 //   GET    /api/history        ?q=&type=&from=&to=&limit=&offset=     { entries, total, limit, offset }
+//   GET    /api/history/export ?format=csv|xlsx|pdf &q=&type=&from=&to=&tz=   every match as a file
 //   GET    /api/history/:id    one entry, or 404
+//
+// Every entry carries `audit`: the trail of who changed which amount, when, and from what to what
+// (what the reader found, corrections before saving, corrections after). See audit.js.
 //   PATCH  /api/history/:id    { debit, credit }                      the corrected entry, or 404
 //   DELETE /api/history/:id    { ok: true }, or 404
 //
 // The totals (net, type) are always worked out on the server from the amounts. Amounts are
 // decimal strings, as in the calculate API.
-export function createHistoryRouter({ store, requireAuth }) {
+export function createHistoryRouter({ store, requireAuth, readings }) {
   const router = Router();
   const owner = (req) => req.session.phone;
 
@@ -61,6 +66,9 @@ export function createHistoryRouter({ store, requireAuth }) {
         credit: body.credit,
         imageRef: body.imageRef ?? null,
         method: body.method ?? undefined,
+        // What the reader found in this picture, remembered by the server when it read it, so the
+        // audit trail can show "as read" next to what the person saved.
+        reading: (body.imageRef && readings?.get(owner(req), body.imageRef)) || null,
       });
       res.status(created ? 201 : 200).json(publicEntry(entry));
     }),
@@ -83,6 +91,20 @@ export function createHistoryRouter({ store, requireAuth }) {
     }),
   );
 
+  // The same search as the list, but every match (not one page) written as a CSV, Excel or PDF file
+  // with the totals. `tz` (e.g. Asia/Kolkata) is the time zone the times are written in.
+  router.get(
+    '/export',
+    requireAuth,
+    guard((req, res) =>
+      runExport(res, {
+        query: req.query,
+        scope: 'own',
+        search: (criteria) => store.search(owner(req), criteria),
+      }),
+    ),
+  );
+
   async function find(req, res, next) {
     try {
       const entry = isValidId(req.params.id) && (await store.get(owner(req), req.params.id));
@@ -102,10 +124,12 @@ export function createHistoryRouter({ store, requireAuth }) {
     find,
     guard(async (req, res) => {
       if (!amountsOk(req.body)) return res.status(400).json({ error: BAD_AMOUNTS });
-      const entry = await store.update(owner(req), req.entry.id, {
-        debit: req.body.debit,
-        credit: req.body.credit,
-      });
+      const entry = await store.update(
+        owner(req),
+        req.entry.id,
+        { debit: req.body.debit, credit: req.body.credit },
+        { by: owner(req) },
+      );
       res.json(publicEntry(entry));
     }),
   );

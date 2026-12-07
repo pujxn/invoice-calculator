@@ -32,6 +32,29 @@ export async function api(path, { method = 'GET', body, token, signal } = {}) {
   return data;
 }
 
+// Fetches a file (an export) with the sign-in token. Returns { blob, filename }; `filename` comes
+// from the server's Content-Disposition header, or is '' when there is none. A refusal is an ApiError
+// with the server's message, like every other call.
+export async function apiDownload(path, { token, signal } = {}) {
+  assertNativeHasServer();
+  let res;
+  try {
+    res = await fetch(apiUrl(path), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.error || 'Something went wrong.', data);
+  }
+  const named = /filename="?([^";]+)"?/i.exec(res.headers?.get?.('Content-Disposition') ?? '');
+  return { blob: await res.blob(), filename: named ? named[1] : '' };
+}
+
 // A phone app has no server of its own, so an app built without an address can only fail.
 // Say so plainly instead of "cannot reach the server".
 export function assertNativeHasServer() {

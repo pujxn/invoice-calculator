@@ -11,6 +11,7 @@ Take a photo of an invoice (or drop in many at once). Ledgerly reads the **Debit
 
 - Product spec (source of truth): [SPEC.md](SPEC.md), a snapshot of the [live spec doc](https://claude.ai/artifact/JZMUDH3jG5nh1CgxcAosNs). Change the doc first, then update this file.
 - Status: sign in, upload, AI reading, calculation, the result screen and a saved history of every invoice all work, in the browser and as an iOS and Android app (see [Run the mobile apps](#run-the-mobile-apps-ios-and-android)). See the requirement table in SPEC.md.
+- Want it as a Windows program with an icon and an installer? See [Windows desktop app](#windows-desktop-app).
 - Want to show it on a phone? See [Phone demo](#phone-demo-about-10-minutes-to-set-up-no-app-store-no-xcode).
 - Want to show it to someone? See the demo script, [docs/DEMO.md](docs/DEMO.md), with sample invoice pictures in [docs/demo/](docs/demo/).
 
@@ -47,8 +48,8 @@ Ledgerly has two roles. Only the **superadmin** and **agents the superadmin has 
 5. **Read.** Above the buttons is a **Read with** switch: **Local OCR** (free, the default) and **AI (Claude)** (greyed out, with the reason, until you add an API key). Press **Read amounts**. You see **Amounts we found**: a Debit box and a Credit box (both editable), which reader was used, and beside each amount a flag: **High confidence** (green) or **Low confidence** (pink: double-check this one). Only the Debit and Credit amounts are read: Ledgerly has no line items. To type your own, press **Type the amounts instead** after uploading.
 6. **Calculate.** Press **Calculate final amount**. You see **Net Debit**, **Net Credit** or **Balanced** in large type, with the working, and a note that the invoice was saved to your history. Change either amount in the boxes below it and the result and the saved copy update at once. **Copy result** copies one line you can paste.
 7. **Do a second invoice.** Press **Start a new invoice** (no new sign-in) and repeat steps 4 to 6 with different amounts.
-8. **See your list.** Press **History** in the header. At the top is **Your total** (Debit total, Credit total and the net of all your invoices); below it, each invoice, newest first. Open one to correct or delete it.
-9. **See it as the superadmin.** **Sign out**, sign in again as `+91 99999 00000` (get the new code from the terminal). The **Agents** page now shows the **Overall total** and Asha's Debit, Credit, net and invoice count. Press **View list** to see each of her invoices (read only). Press **Remove**, then **Yes, remove**: she moves to **Removed agents** (her invoices still count in the overall total) and can no longer sign in. Add the same number again and she is back with her list.
+8. **See your list.** Press **History** in the header. At the top is **Your total** (Debit total, Credit total and the net of all your invoices); below it, each invoice, newest first. Open one to correct or delete it. Where you changed an amount that was read, it shows what was read crossed out ("read ₹5,060, corrected"); an amount you kept shows "✓ as read".
+9. **See it as the superadmin.** **Sign out**, sign in again as `+91 99999 00000` (get the new code from the terminal). The **Agents** page now shows the **Overall total** and Asha's Debit, Credit, net and invoice count. Press **View list** to see each of her invoices (read only), with the same crossed-out and ticked marks, and a **Corrected** count in the totals. Press **Remove**, then **Yes, remove**: she moves to **Removed agents** (her invoices still count in the overall total) and can no longer sign in. Add the same number again and she is back with her list.
 10. **Go back and forward.** The browser's Back button (or **Back to the invoice**) returns to the amounts without losing your edits. Refreshing the page keeps your place. **Sign out** clears everything from the browser.
 
 Things worth trying: a wrong code (4 tries left, then the code locks), a PDF instead of a picture, a picture over 10 MB, a HEIC photo, any amount such as Debit `12.345` (accepted, shown as `₹12.35` with a note giving the exact `₹12.345`; up to 15 digits and 12 decimals), `0.001`, `1e3`, `Rs. 500/-`, `£5` or `abc` (refused with a message), both boxes empty, and Debit `0.30` with Credit `0.10` (exactly `0.20`). Everything is in Indian rupees (₹, lakh grouping like ₹12,34,567.50).
@@ -116,6 +117,76 @@ The simplest reliable way to show Ledgerly on a real phone: run it on your compu
 | The browser tests cannot start a browser                             | Run `npx playwright install chromium` once.                                                                                                                                                                                                                                                    |
 | Pictures pile up in `server/uploads`                                 | They are deleted automatically after 24 hours, or as soon as they are read. Safe to delete by hand.                                                                                                                                                                                            |
 
+## Windows desktop app
+
+Ledgerly also runs as a normal Windows program: a Ledgerly icon on the desktop and in the Start menu, its own window, and you can **drag invoice pictures from a folder straight onto it**. It is the same app as the web version (same pink, green and white look, dark mode, rupees), and it has the server **built in**, so there is nothing else to start and no internet is needed. Pictures are read with the free OCR on the computer. Built with [Electron](https://www.electronjs.org/), because the server is Node.js and Electron already contains Node.js (the alternative, Tauri, would need a separate Rust toolchain and a separate copy of Node.js to ship alongside).
+
+### Get the installer (no coding)
+
+1. On GitHub open the **Actions** tab, click the newest run of **CI** on the `main` branch, and scroll to **Artifacts** at the bottom.
+2. Download **Ledgerly-Windows-installer** (a zip) and unzip it. Inside is **Ledgerly-Setup-0.1.0.exe**.
+3. Double-click it. It installs for you only (no administrator password), puts **Ledgerly** on the desktop and in the Start menu, and opens it.
+4. Windows may say **"Windows protected your PC"** because the installer is not signed with a paid certificate. Click **More info**, then **Run anyway**. This is expected for a demo build.
+
+To remove it: Windows Settings, Apps, Ledgerly, Uninstall. Your agents and saved invoices are kept in `%APPDATA%\Ledgerly` (paste that into the File Explorer address bar).
+
+### Build the installer yourself, on Windows
+
+You need [Node.js](https://nodejs.org) **22.12 or newer** (the "LTS" download) and [Git](https://git-scm.com/downloads). In PowerShell, in the project folder:
+
+```
+npm install
+npm run desktop:dist
+```
+
+When it finishes, the installer is in the `dist-desktop` folder: `Ledgerly-Setup-0.1.0.exe`. (It downloads a few build tools the first time, so it needs internet and takes a few minutes.)
+
+### Try it without installing
+
+```
+npm install
+npm run desktop
+```
+
+This builds the web app and opens Ledgerly in a window. Close the window to stop it.
+
+### Using it
+
+1. **Sign in.** Type the demo superadmin number **+91 99999 00000** and press **Send code**. No text message is sent: the code appears in a **small pop-up window** ("Your sign-in code is 123456"). Type it into Ledgerly. (Lost the pop-up? **Help, Where is my sign-in code?** shows the latest one.)
+2. **Add an agent** on the Agents page (a name and a number such as `+91 98765 43210`), press **Sign out**, and sign in as that number the same way.
+3. **Drag and drop.** Open a folder with invoice pictures (try `docs/demo/`), then drag one picture onto the **Upload your invoice** area to read it, or drag **several at once** to get one **combined total**.
+4. Press **Read amounts** and **Calculate final amount** as in "Try the whole thing" above.
+
+### Settings (real text messages, the AI, or another server)
+
+The first run creates a settings file. Open it from the menu: press **Alt** to show the menu bar, then **File, Open settings file** (it is `%APPDATA%\Ledgerly\settings.env`). Every option is explained in the file and switched off with a `#`; remove the `#`, save, and restart Ledgerly.
+
+| Setting                           | What it does                                                                                                                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPERADMIN_PHONES=+91...`        | Your own number signs in as the superadmin instead of the demo number.                                                                                                                 |
+| `ANTHROPIC_API_KEY=...`           | Adds the AI (Claude) as a way to read pictures, next to the free OCR.                                                                                                                  |
+| `SMS_PROVIDER=twilio` and keys    | Sends real text messages for sign-in (then no pop-up is shown).                                                                                                                        |
+| `LEDGERLY_SERVER_URL=https://...` | Opens a Ledgerly server that is already running somewhere else instead of the built-in one (that server must serve the web app too: start it with `STATIC_DIR=client/dist npm start`). |
+
+For a manager demo the built-in server is the simplest: nothing to configure, and it works offline.
+
+### If something goes wrong
+
+| What you see                                   | What to do                                                                                                                                                                       |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows blocks the installer                   | Click **More info**, then **Run anyway** (see above).                                                                                                                            |
+| `The Windows app needs Node.js 22.12 or newer` | Install the "LTS" Node.js from nodejs.org, open a **new** PowerShell, check `node -v`, run `npm install` again.                                                                  |
+| Ledgerly opens but says it cannot open a page  | The window shows the reason and where the settings file is. A wrong `LEDGERLY_SERVER_URL` is the usual cause: put a `#` in front of it.                                          |
+| I do not see a sign-in pop-up                  | Look for it behind the Ledgerly window or on the taskbar, or use **Help, Where is my sign-in code?**. Everything the app does is also in `%APPDATA%\Ledgerly\logs\ledgerly.log`. |
+| Starting a second copy does nothing new        | Only one Ledgerly runs at a time; the second click just brings the first window to the front.                                                                                    |
+
+### For developers
+
+- `npm run desktop` runs it from the repository; `npm run desktop:dist` makes the installer (`desktop/electron-builder.yml`, staged by `scripts/desktop-stage.mjs`).
+- `npm run test:desktop` starts the real app in a window and drives it (sign-in code, dropping pictures, real OCR, restart keeps data, another server URL). Set `LEDGERLY_EXE` to a built `Ledgerly.exe` to test the packaged app instead; CI does that on a Windows machine, then installs the installer silently and opens it once, and keeps the installer as the `Ledgerly-Windows-installer` artifact.
+- The server can also serve the web app itself: `STATIC_DIR=client/dist npm start` (after `npm run build`). The desktop app uses this.
+- The icon is built from the logo mark by `npm run desktop:icon` (`desktop/build/icon.ico`, committed).
+
 ## Add many invoices at once (batch)
 
 Drop in a whole pile of invoice pictures and get one combined total. Try it with the sample invoices in `docs/demo/`:
@@ -128,6 +199,35 @@ Drop in a whole pile of invoice pictures and get one combined total. Try it with
 6. **Add more invoices** keeps adding to the same list (a file that is already there is skipped, so it is never counted twice). **Clear all** empties the list, and **Back to one invoice** returns to the normal upload screen without losing the list. Reloading the page keeps the list and the amounts. Every finished invoice is also saved to your **History** (and so counts in your agent totals); the screen says so, with a link. Removing an invoice also removes it from History; **Clear all** keeps them there.
 
 Good to know: a batch holds up to 100 invoices, and 3 are read at a time (the free local OCR reads one at a time on the server, so expect roughly 4 seconds per clean invoice: a batch of 30 takes a couple of minutes; with the AI it is much quicker). Free readings are limited to 600 an hour per person (`FREE_READINGS_PER_USER_PER_HOUR`); AI readings keep the small `EXTRACT_PER_USER_PER_HOUR` limit because they cost money. The pictures are deleted from the server as soon as each is read.
+
+## Download invoices as CSV, Excel or PDF (export)
+
+Agents download their own saved invoices, and the superadmin downloads one agent's or everyone's, with the Debit, Credit and net totals. Try it:
+
+1. `npm install`, then `npm run dev`, then open http://localhost:5173 and sign in (the code is printed in the terminal). For a quick demo, sign in as the superadmin `+91 99999 00000`, add yourself as an agent on the **Agents** page, sign out and sign in as that agent.
+2. As the agent, read two or three invoices from `docs/demo/` (each is saved to **History** by itself).
+3. Open **History**. Under the filters is an **Export** box: press **Download CSV**, **Download Excel** or **Download PDF**. The file holds every invoice that matches the search and filters on the page (not only the 20 shown), then a total row. Use the From and To boxes first to export one day or a range of dates.
+4. Sign out and sign in as the superadmin (`+91 99999 00000`). The **Agents** page has an **Export** box for every agent's invoices: pick the dates (or press **Today**, **Last 7 days** or **This month**) and download. **View list** on an agent has the same box for that agent alone.
+
+What is in the files:
+
+- **CSV** opens in Excel, Google Sheets and Numbers. Amounts are plain numbers (`1250.50`, no ₹ or commas) so a sheet can add them up. Times are written in the time zone of the browser that asked, as `2026-11-19 17:30`.
+- **Excel** has an **Invoices** sheet (heading row, one row per invoice, total row; sortable and filterable) and a **Summary** sheet with what was exported and the totals; the superadmin's export of everyone also lists each agent's totals. Amounts are real numbers shown with lakh grouping and every decimal. An amount too long for Excel to hold exactly is written as text, so no digit is ever changed.
+- **PDF** is a print-ready A4 landscape report: the totals, then the table (and each agent's totals for everyone), with page numbers.
+- The files carry no pictures and no phone numbers except the agent's number in a superadmin's export. One file holds up to 20,000 invoices; pick fewer days if you hit that.
+- On the phone apps (Capacitor) the file opens the phone's share sheet, so you can save it to Files or open it in Excel. This part is built but could not be tried on a real device yet.
+
+## See who changed an amount (edit history)
+
+Every saved invoice keeps a trail of what the reader found and every time someone changed an amount. Try it:
+
+1. `npm install`, then `npm run dev`, then open http://localhost:5173 and sign in (the code is printed in the terminal).
+2. Upload `docs/demo/demo-1-net-debit.png` and press **Read amounts**.
+3. On **Amounts we found**, change the **Debit** to something else (for example `777`) and press **Calculate final amount**. The invoice is saved by itself.
+4. On the **Final amount** screen change the **Credit** too (for example `12`). Wait for **Saved to your history**.
+5. Press **History**. The invoice now has an **Edited** tag. Open it and scroll to **Edit history**. You should see three lines: **Read by …** (what the reader found), **Corrected before saving** (Debit, old amount crossed out, new amount) and **Changed after saving** (Credit, old and new). Each line shows when, and **by you** (or the agent's number).
+
+Good to know: quick corrections by the same person within 30 seconds are one line, from the first value to the last, so typing an amount slowly does not fill the trail. The trail is only ever added to; deleting the invoice deletes its trail. What the reader found is remembered by the server (for 24 hours, in memory), never taken from the browser. Invoices saved before this feature show "No edit history was recorded". The trail comes back as `audit` on every `GET /api/history` entry.
 
 ## Read pictures for free with local OCR
 

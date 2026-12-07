@@ -181,6 +181,7 @@ test('an agent’s saved invoices are tagged with their number and add up exactl
     const totals = await app.call('GET', '/api/my-totals', { token: asha });
     assert.deepEqual(totals.body, {
       count: 3,
+      corrected: 0,
       debit: '1250.80',
       credit: '2400.50',
       net: '1149.70',
@@ -252,6 +253,7 @@ test('the superadmin sees each agent’s list and totals and an overall total', 
     );
     assert.deepEqual(all.body.total, {
       count: 3,
+      corrected: 0,
       debit: '50001.50',
       credit: '80000.25',
       net: '29998.75',
@@ -368,6 +370,7 @@ test('totals add exactly and keep every decimal', () => {
   assert.deepEqual([s.debit, s.credit, s.net, s.type], ['12.645', '0.001', '12.644', 'debit']);
   assert.deepEqual(summarize([]), {
     count: 0,
+    corrected: 0,
     debit: '0.00',
     credit: '0.00',
     net: '0.00',

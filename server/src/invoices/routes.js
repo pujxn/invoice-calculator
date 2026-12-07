@@ -19,6 +19,7 @@ export function createInvoiceRouter({
   readingMethods,
   extractLimiter,
   freeExtractLimiter = extractLimiter,
+  readings = null,
   secrets = [],
 }) {
   const router = Router();
@@ -157,6 +158,12 @@ export function createInvoiceRouter({
         { signal: abort.signal },
       );
       await store.remove(owner(req), picture.id);
+      // Remember what the reader found, for the audit trail of the invoice this becomes.
+      readings?.record(owner(req), picture.id, {
+        provider: extractor.provider,
+        debit: result.debit ?? null,
+        credit: result.credit ?? null,
+      });
       res.json({
         invoiceId: picture.id,
         provider: extractor.provider,

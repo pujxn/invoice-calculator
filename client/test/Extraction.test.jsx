@@ -207,6 +207,38 @@ describe('reading the amounts', () => {
   });
 });
 
+describe('crossing out a reading the person corrected', () => {
+  it('shows the reading crossed out under a changed amount, and nothing under a kept one', async () => {
+    await uploadAPicture();
+    await readIt();
+    expect(screen.queryByTestId('debit-was')).toBeNull();
+    await user().clear(debit());
+    await user().type(debit(), '1250');
+    const was = screen.getByTestId('debit-was');
+    expect(was).toHaveTextContent('The reading was ₹1,250.50. What you typed counts.');
+    expect(was.querySelector('s')).toHaveTextContent('₹1,250.50');
+    expect(screen.queryByTestId('credit-was')).toBeNull();
+    // The same amount written another way is not a correction.
+    await user().clear(debit());
+    await user().type(debit(), '1,250.5');
+    expect(screen.queryByTestId('debit-was')).toBeNull();
+  });
+
+  it('says when nothing was read and the person typed an amount', async () => {
+    await uploadAPicture();
+    await readIt(reading({ credit: null }));
+    await user().type(credit(), '75');
+    expect(screen.getByTestId('credit-was')).toHaveTextContent('Nothing was read here');
+  });
+
+  it('shows nothing for an invoice typed by hand', async () => {
+    await uploadAPicture();
+    await user().click(screen.getByRole('button', { name: /Type the amounts/ }));
+    await user().type(debit(), '10');
+    expect(screen.queryByTestId('debit-was')).toBeNull();
+  });
+});
+
 describe('typing the amounts by hand', () => {
   it('is always offered next to Read amounts, and skips the AI', async () => {
     await uploadAPicture();

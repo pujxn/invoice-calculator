@@ -6,7 +6,8 @@
   "workspaces": [
     "shared",
     "server",
-    "client"
+    "client",
+    "desktop"
   ],
   "engines": {
     "node": ">=20.12"
@@ -32,7 +33,13 @@
     "native:ios": "node scripts/native.mjs open ios",
     "native:run:android": "node scripts/native.mjs run android",
     "native:run:ios": "node scripts/native.mjs run ios",
-    "native:assets": "npm run assets -w client"
+    "native:assets": "npm run assets -w client",
+    "desktop": "node scripts/desktop.mjs run",
+    "desktop:icon": "node scripts/desktop-icon.mjs",
+    "desktop:stage": "node scripts/desktop-stage.mjs",
+    "desktop:dist": "node scripts/desktop.mjs dist",
+    "test:desktop": "npm run build && playwright test --config playwright.desktop.config.js",
+    "test:desktop:ci": "playwright test --config playwright.desktop.config.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
