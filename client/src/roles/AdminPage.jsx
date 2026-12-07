@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAmount, LABELS } from '@ledgerly/money';
 import { useAuth } from '../auth/AuthContext.jsx';
+import ExportPanel from '../export/ExportPanel.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
 import useDocumentTitle from '../useDocumentTitle.js';
 import useFocusOnMount from '../useFocusOnMount.js';
@@ -31,6 +32,12 @@ export function AgentFigures({ agent }) {
         <dt>Invoices</dt>
         <dd>{agent.count}</dd>
       </div>
+      {typeof agent.corrected === 'number' && agent.count > 0 && (
+        <div>
+          <dt>Corrected</dt>
+          <dd data-testid="agent-corrected">{agent.corrected}</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -104,6 +111,7 @@ export default function AdminPage() {
         <p>
           <Link to="/admin/invoices">Search and filter every agent’s invoices</Link>
         </p>
+        {data && <ExportPanel base="/agents/export" what="every agent’s invoices" withDates />}
 
         <h2>Add an agent</h2>
         <form className="add-agent" onSubmit={add} noValidate>

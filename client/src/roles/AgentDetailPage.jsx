@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import ExportPanel from '../export/ExportPanel.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
 import useDocumentTitle from '../useDocumentTitle.js';
 import useFocusOnMount from '../useFocusOnMount.js';
@@ -60,6 +61,11 @@ export default function AgentDetailPage() {
                 Search and filter {data.agent.name}’s invoices
               </Link>
             </p>
+            <ExportPanel
+              base={`/agents/${encodeURIComponent(phone)}/export`}
+              what={`${data.agent.name}’s invoices`}
+              withDates
+            />
             {entries.length === 0 ? (
               <p className="empty">This agent has not saved any invoices yet.</p>
             ) : (

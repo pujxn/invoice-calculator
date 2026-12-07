@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { normalizePhone } from '../auth/phone.js';
+import { runExport } from '../export/run.js';
 import { HistoryError } from '../history/store.js';
 import { summarize } from './totals.js';
 
@@ -20,7 +21,12 @@ export const publicEntry = (entry) => {
 //   GET    /api/agents                 { agents: [agent], total }
 //   POST   /api/agents  { phone, name }     201 { agent, restored: false }   (200 and restored: true for a removed agent added back)
 //   GET    /api/agents/:phone          { agent, entries, total, limit, offset }   ?limit= (default 50, at most 200) &offset=
+//   GET    /api/agents/export            every agent's invoices as a file (see below)
+//   GET    /api/agents/:phone/export     one agent's invoices as a file
 //   DELETE /api/agents/:phone          { agent }            (can no longer sign in; their list stays on file)
+//
+// The export routes take ?format=csv|xlsx|pdf and optionally &from=&to=&type=&q=&tz=, like the
+// agent's own /api/history/export, and send a download. A removed agent's invoices are included.
 //
 // where agent = { phone, name, active, addedAt, removedAt, count, debit, credit, net, signedNet, type }
 // and the totals cover every invoice the agent saved, not just the page returned.
@@ -63,6 +69,48 @@ export function createAgentRouter({ requireSuperadmin, store, roles, history }) 
           ),
         ),
         total: summarize(all),
+      });
+    }),
+  );
+
+  // A bad export request (HistoryError) is a 400 or 413, not a crash.
+  const exporting = (fn) => async (req, res, next) => {
+    try {
+      await fn(req, res);
+    } catch (err) {
+      if (!(err instanceof HistoryError)) return next(err);
+      res
+        .status(err.status)
+        .json({ error: err.message, ...(err.field ? { field: err.field } : {}) });
+    }
+  };
+
+  // Before /:phone, so "export" is never read as a phone number.
+  router.get(
+    '/export',
+    requireSuperadmin,
+    exporting((req, res) =>
+      runExport(res, {
+        query: req.query,
+        scope: 'all',
+        names: new Map(store.listAgents().map((a) => [a.phone, a.name])),
+        search: (criteria) => history.search(null, criteria),
+      }),
+    ),
+  );
+
+  router.get(
+    '/:phone/export',
+    requireSuperadmin,
+    exporting((req, res) => {
+      const agent = findAgent(req, res);
+      if (!agent) return undefined;
+      return runExport(res, {
+        query: req.query,
+        scope: 'agent',
+        subject: agent.name,
+        names: new Map([[agent.phone, agent.name]]),
+        search: (criteria) => history.search(agent.phone, criteria),
       });
     }),
   );

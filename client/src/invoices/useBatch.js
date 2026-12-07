@@ -52,7 +52,7 @@ function save(phone, items) {
 function describe(err, fallback) {
   if (err instanceof ApiError && err.status === 429 && err.data?.retryAfterSeconds) {
     const secs = err.data.retryAfterSeconds;
-    return `${err.message} Try again in ${secs < 90 ? `${secs} seconds` : `${Math.ceil(secs / 60)} minutes`}.`;
+    return `${err.message} Try again in ${secs < 90 ? `${secs} ${secs === 1 ? 'second' : 'seconds'}` : `${Math.ceil(secs / 60)} minutes`}.`;
   }
   return err instanceof ApiError ? err.message : fallback;
 }

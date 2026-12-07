@@ -2,17 +2,28 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClaudeProvider, translateError } from '../src/extraction/providers/claude.js';
-import { OUTPUT_JSON_SCHEMA } from '../src/extraction/schema.js';
+import { CLAUDE_JSON_SCHEMA, OUTPUT_JSON_SCHEMA } from '../src/extraction/schema.js';
 import { createVisionProvider } from '../src/extraction/index.js';
 import { loadConfig } from '../src/config.js';
 
 const IMAGE = { data: Buffer.from('jpeg bytes'), mediaType: 'image/jpeg' };
+// What Claude sends back, and what the provider hands the pipeline.
 const ANSWER = {
+  readable: true,
+  debit: '10.00',
+  credit: null,
+  debit_confidence: 'high',
+  credit_confidence: null,
+  confidence: 'high',
+  notes: '',
+};
+const MAPPED = {
   readable: true,
   debit: '10.00',
   credit: null,
   confidence: 'high',
   notes: '',
+  amountConfidence: { debit: 'high', credit: null },
 };
 const reply = (over = {}) => ({
   stop_reason: 'end_turn',
@@ -45,19 +56,23 @@ function fakeClient(respond) {
 test('sends the picture, the schema and the model, and returns the parsed answer', async () => {
   const client = fakeClient(() => reply());
   const provider = createClaudeProvider({ model: 'claude-test', effort: 'medium', client });
-  const signal = new AbortController().signal;
-  assert.deepEqual(await provider.extract({ image: IMAGE, signal }), ANSWER);
+  const stop = new AbortController();
+  const signal = stop.signal;
+  assert.deepEqual(await provider.extract({ image: IMAGE, signal }), MAPPED);
 
   const { body, opts } = client.calls.stable[0];
   assert.equal(body.model, 'claude-test');
-  assert.equal(opts.signal, signal);
+  // The call gets the caller's signal combined with the time limit: the caller leaving aborts it.
+  assert.equal(opts.signal.aborted, false);
+  stop.abort();
+  assert.equal(opts.signal.aborted, true);
   const parts = body.messages[0].content;
   assert.deepEqual(parts[0], {
     type: 'image',
     source: { type: 'base64', media_type: 'image/jpeg', data: IMAGE.data.toString('base64') },
   });
   assert.equal(parts[1].type, 'text');
-  assert.deepEqual(body.output_config.format, { type: 'json_schema', schema: OUTPUT_JSON_SCHEMA });
+  assert.deepEqual(body.output_config.format, { type: 'json_schema', schema: CLAUDE_JSON_SCHEMA });
   assert.equal(body.output_config.effort, 'medium');
   // Settings these models reject must not be sent.
   for (const key of ['thinking', 'temperature', 'top_p', 'top_k', 'tool_choice']) {
@@ -67,7 +82,9 @@ test('sends the picture, the schema and the model, and returns the parsed answer
   // Rupees only: the prompt says so and the schema has no currency field to fill in.
   assert.match(body.system, /Indian rupees \(INR\)/);
   assert.match(body.system, /never round/);
+  assert.equal('currency' in CLAUDE_JSON_SCHEMA.properties, false);
   assert.equal('currency' in OUTPUT_JSON_SCHEMA.properties, false);
+  assert.ok(body.max_tokens >= 16_000, 'room for thinking as well as the short answer');
   assert.equal(client.calls.beta.length, 0);
 });
 

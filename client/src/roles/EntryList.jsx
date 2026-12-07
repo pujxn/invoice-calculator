@@ -1,4 +1,5 @@
 import { formatAmount, LABELS } from '@ledgerly/money';
+import ReadMark from '../history/ReadMark.jsx';
 
 const METHOD_NAMES = {
   ocr: 'Local OCR',
@@ -36,6 +37,12 @@ export default function EntryList({ entries }) {
           <p className="entry-parts">
             Debit {money(entry.debit)} · Credit {money(entry.credit)}
           </p>
+          {entry.marks && (
+            <p className="entry-marks">
+              <ReadMark field="debit" mark={entry.marks.debit} was={entry.read?.debit} />
+              <ReadMark field="credit" mark={entry.marks.credit} was={entry.read?.credit} />
+            </p>
+          )}
         </li>
       ))}
     </ul>

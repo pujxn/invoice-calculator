@@ -1,0 +1,6 @@
+{
+  "demo-1-net-debit.png": { "debit": "125050.00", "credit": "40000.00" },
+  "demo-2-net-credit.png": { "debit": "30000.00", "credit": "112575.00" },
+  "demo-3-balanced.png": { "debit": "64000.00", "credit": "64000.00" },
+  "demo-4-tricky-blurry.jpg": { "debit": "248025.00", "credit": "91500.00" }
+}

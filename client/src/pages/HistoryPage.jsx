@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
+import ExportPanel from '../export/ExportPanel.jsx';
 import SignedInHeader from '../components/SignedInHeader.jsx';
+import { dayEnd, dayStart } from '../history/dates.js';
 import HistoryFilters from '../history/HistoryFilters.jsx';
 import HistoryRow from '../history/HistoryRow.jsx';
 import { ListStatus, ShowMore } from '../history/ListStatus.jsx';
@@ -41,6 +43,20 @@ export default function HistoryPage() {
         {totals && <Totals summary={totals} title="Your total, all saved invoices" />}
 
         <HistoryFilters list={list} />
+
+        {!list.rangeWrong && (
+          <ExportPanel
+            base="/history/export"
+            what="your invoices"
+            count={list.state === 'ready' ? data.total : undefined}
+            filters={{
+              q: applied.q.trim(),
+              type: applied.type,
+              from: dayStart(applied.from),
+              to: dayEnd(applied.to),
+            }}
+          />
+        )}
 
         <ListStatus
           list={list}

@@ -2,9 +2,11 @@ import { Link } from 'react-router-dom';
 import { formatAmount, LABELS } from '@ledgerly/money';
 import { formatWhen } from './dates.js';
 import { countEdits } from './AuditTrail.jsx';
+import ReadMark from './ReadMark.jsx';
 
-// One saved invoice in a list. `agentName` (superadmin lists) adds who saved it.
-export default function HistoryRow({ entry, to, agentName }) {
+// One saved invoice in a list. `agentName` (superadmin lists) adds who saved it, and
+// `showMarks` the whiteboard marks (what was read, crossed out when corrected).
+export default function HistoryRow({ entry, to, agentName, showMarks = false }) {
   const body = (
     <>
       <time dateTime={entry.createdAt} className="history-when">
@@ -23,6 +25,12 @@ export default function HistoryRow({ entry, to, agentName }) {
       <span className="history-sides">
         Debit {formatAmount(entry.debit)} · Credit {formatAmount(entry.credit)}
       </span>
+      {showMarks && entry.marks && (
+        <span className="entry-marks">
+          <ReadMark field="debit" mark={entry.marks.debit} was={entry.read?.debit} />
+          <ReadMark field="credit" mark={entry.marks.credit} was={entry.read?.credit} />
+        </span>
+      )}
     </>
   );
   return to ? (

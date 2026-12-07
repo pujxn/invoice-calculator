@@ -62,7 +62,11 @@ export default function AllInvoicesPage() {
           <ul className="history-list" aria-label="Saved invoices">
             {data.entries.map((entry) => (
               <li key={entry.id}>
-                <HistoryRow entry={entry} agentName={entry.agentName ?? entry.agentPhone} />
+                <HistoryRow
+                  entry={entry}
+                  agentName={entry.agentName ?? entry.agentPhone}
+                  showMarks
+                />
               </li>
             ))}
           </ul>
