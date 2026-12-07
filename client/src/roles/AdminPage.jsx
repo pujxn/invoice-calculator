@@ -108,6 +108,9 @@ export default function AdminPage() {
           </p>
         )}
         {data && <Totals summary={data.total} title="Overall total, all agents" />}
+        <p>
+          <Link to="/admin/invoices">Search and filter every agent’s invoices</Link>
+        </p>
         {data && <ExportPanel base="/agents/export" what="every agent’s invoices" withDates />}
 
         <h2>Add an agent</h2>

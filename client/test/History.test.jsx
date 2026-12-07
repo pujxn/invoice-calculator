@@ -94,7 +94,8 @@ describe('saving to history from the final amount screen', () => {
       '/history',
     );
     // The id is kept with the reading, so a reload does not save it again.
-    expect(JSON.parse(sessionStorage.getItem(KEY)).historyId).toBe(HISTORY_ID);
+    // (It is written by an effect that runs just after the "Saved" text shows, so wait for it.)
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(KEY)).historyId).toBe(HISTORY_ID));
   });
 
   it('a second invoice in the same session is a new record, not a correction of the first', async () => {
@@ -329,6 +330,82 @@ describe('History page', () => {
     expect(await screen.findByRole('link', { name: /₹850/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Show')).toHaveValue('');
     expect(lastList(mock).get('type')).toBeNull();
+  });
+
+  it('sorts by the chosen order and sends nothing extra for the default order', async () => {
+    const mock = await openHistory({
+      'GET /history?limit=20&offset=0': page([entry()]),
+      'GET /history?sort=largest&limit=20&offset=0': page([
+        entry({ id: '4'.repeat(32), net: '9000.00', debit: '9000.00', credit: '0.00' }),
+        entry(),
+      ]),
+      'GET /history?sort=oldest&limit=20&offset=0': page([entry()]),
+    });
+    await screen.findByRole('link', { name: /₹850/ });
+    const sort = screen.getByLabelText('Sort by');
+    expect(sort).toHaveValue('newest');
+    expect(
+      within(sort)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Newest first', 'Oldest first', 'Largest amount first', 'Smallest amount first']);
+    expect(lastList(mock).has('sort')).toBe(false);
+
+    await user.selectOptions(sort, 'largest');
+    await waitFor(() => expect(lastList(mock).get('sort')).toBe('largest'));
+    const rows = await screen.findAllByRole('link', { name: /₹/ });
+    expect(rows[0]).toHaveTextContent('₹9,000.00');
+    // A different order is not a search: no "no matches" wording, but Clear is offered.
+    expect(screen.getByRole('button', { name: 'Clear search and filters' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    await waitFor(() => expect(lastList(mock).has('sort')).toBe(false));
+    expect(screen.getByLabelText('Sort by')).toHaveValue('newest');
+  });
+
+  it('combines a kind of result, a date range and a sort in one request', async () => {
+    // Any list request is answered; the test looks at what was asked for.
+    const mock = await openHistory({
+      fallback: (key) => key.startsWith('GET /history?') && (() => page([entry()])),
+    });
+    await screen.findByRole('link', { name: /₹850/ });
+    const { dayStart, dayEnd } = await import('../src/history/dates.js');
+    await user.selectOptions(screen.getByLabelText('Show'), 'debit');
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'smallest');
+    await user.type(screen.getByLabelText('From'), '2026-11-01');
+    await user.type(screen.getByLabelText('To'), '2026-11-30');
+    await waitFor(() => {
+      const q = lastList(mock);
+      expect(q.get('type')).toBe('debit');
+      expect(q.get('sort')).toBe('smallest');
+      expect(q.get('from')).toBe(dayStart('2026-11-01'));
+      expect(q.get('to')).toBe(dayEnd('2026-11-30'));
+    });
+  });
+
+  it('shows the total of the matching invoices only while a search narrows the list', async () => {
+    const matching = {
+      count: 2,
+      debit: '1500.00',
+      credit: '100.00',
+      net: '1400.00',
+      signedNet: '1400.00',
+      type: 'debit',
+    };
+    await openHistory({
+      'GET /my-totals': [200, { ...matching, count: 9, net: '99999.00' }],
+      'GET /history?limit=20&offset=0': page([entry()]),
+      'GET /history?type=debit&limit=20&offset=0': [
+        200,
+        { entries: [entry()], total: 2, summary: matching, limit: 20, offset: 0 },
+      ],
+    });
+    await screen.findByRole('link', { name: /₹850/ });
+    expect(screen.queryByTestId('matching-totals-net')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Show'), 'debit');
+    expect(await screen.findByTestId('matching-totals-net')).toHaveTextContent('₹1,400.00');
+    expect(screen.getByTestId('matching-totals-count')).toHaveTextContent('2');
+    // The agent's overall total is a separate figure and does not change.
+    expect(screen.getByTestId('totals-net')).toHaveTextContent('₹99,999.00');
   });
 
   it('Show more adds the next page', async () => {

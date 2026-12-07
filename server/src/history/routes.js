@@ -7,7 +7,9 @@ import { HistoryError, isValidId } from './store.js';
 //
 //   POST   /api/history        { debit, credit, imageRef?, method? }  save (201), or update the
 //                              record already saved for the same picture (200)
-//   GET    /api/history        ?q=&type=&from=&to=&limit=&offset=     { entries, total, limit, offset }
+//   GET    /api/history        ?q=&type=&from=&to=&sort=&limit=&offset=
+//                              { entries, total, summary, limit, offset }; sort is newest (default),
+//                              oldest, largest or smallest (by net amount); summary adds up every match
 //   GET    /api/history/export ?format=csv|xlsx|pdf &q=&type=&from=&to=&tz=   every match as a file
 //   GET    /api/history/:id    one entry, or 404
 //
@@ -79,15 +81,16 @@ export function createHistoryRouter({ store, requireAuth, readings }) {
     requireAuth,
     guard(async (req, res) => {
       const text = (v) => (typeof v === 'string' ? v : undefined);
-      const { entries, total, limit, offset } = await store.filter(owner(req), {
+      const { entries, total, summary, limit, offset } = await store.filter(owner(req), {
         q: text(req.query.q),
         type: text(req.query.type),
         from: text(req.query.from),
         to: text(req.query.to),
+        sort: text(req.query.sort),
         limit: text(req.query.limit),
         offset: text(req.query.offset),
       });
-      res.json({ entries: entries.map(publicEntry), total, limit, offset });
+      res.json({ entries: entries.map(publicEntry), total, summary, limit, offset });
     }),
   );
 
