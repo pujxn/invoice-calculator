@@ -1,0 +1,35 @@
+{
+  "what": "A number where text is required: rejected",
+  "image": "docs/demo/demo-1-net-debit.png",
+  "response": {
+    "id": "msg_01Fixture0018",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "recorded-shape-fixture"
+      },
+      {
+        "type": "text",
+        "text": "{\"readable\":true,\"debit\":125050,\"credit\":null,\"debit_confidence\":null,\"credit_confidence\":\"high\",\"confidence\":\"high\",\"notes\":\"\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2140,
+      "output_tokens": 380,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0
+    }
+  },
+  "expect": {
+    "error": {
+      "code": "bad_model_output",
+      "status": 502
+    }
+  }
+}

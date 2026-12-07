@@ -1,5 +1,5 @@
 import { formatAmount } from '@ledgerly/money';
-import { AMOUNT_HINT, FLAG_TEXT, amountFlag, checkAmount } from './amounts.js';
+import { AMOUNT_HINT, FLAG_TEXT, amountFlag, checkAmount, flagHint } from './amounts.js';
 
 // The two boxes for the Debit and Credit amounts, with their checks. Used on the review screen
 // and again on the result screen, so the amounts can be changed in either place.
@@ -61,7 +61,7 @@ export default function AmountFields({ result, values, onChange, idPrefix = 'amo
             )}
             {flag && (
               <p id={flagId} className={`flag-hint ${flag}`}>
-                {FLAG_TEXT[flag].hint}
+                {flagHint(flag, result.provider)}
               </p>
             )}
             <p

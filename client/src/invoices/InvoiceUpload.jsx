@@ -258,7 +258,7 @@ export default function InvoiceUpload({ onExtracted, onBatch, focusHeading = fal
       if (err instanceof ApiError && err.status === 429 && err.data?.retryAfterSeconds) {
         const secs = err.data.retryAfterSeconds;
         return setError(
-          `${err.message} Try again in ${secs < 90 ? `${secs} seconds` : `${Math.ceil(secs / 60)} minutes`}.`,
+          `${err.message} Try again in ${secs < 90 ? `${secs} ${secs === 1 ? 'second' : 'seconds'}` : `${Math.ceil(secs / 60)} minutes`}.`,
         );
       }
       handleFailure(err, 'Reading the picture failed. Please try again.');

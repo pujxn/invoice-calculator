@@ -18,6 +18,32 @@ export const OUTPUT_JSON_SCHEMA = {
   },
 };
 
+// What Claude is asked for. It is the same answer plus one "how sure" per amount, which the
+// provider turns into the per-amount High / Low flag the screen shows (see providers/claude.js).
+const AMOUNT_SURE = { anyOf: [{ type: 'string', enum: ['high', 'low'] }, { type: 'null' }] };
+export const CLAUDE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'readable',
+    'debit',
+    'credit',
+    'debit_confidence',
+    'credit_confidence',
+    'confidence',
+    'notes',
+  ],
+  properties: {
+    readable: { type: 'boolean' },
+    debit: nullableString,
+    credit: nullableString,
+    debit_confidence: AMOUNT_SURE,
+    credit_confidence: AMOUNT_SURE,
+    confidence: { type: 'string', enum: CONFIDENCE },
+    notes: { type: 'string' },
+  },
+};
+
 const bad = (why) =>
   new ExtractionError('bad_model_output', 'The AI gave an answer we could not use. Try again.', {
     status: 502,

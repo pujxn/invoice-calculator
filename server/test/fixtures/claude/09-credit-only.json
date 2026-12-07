@@ -1,0 +1,39 @@
+{
+  "what": "Only a Credit total is printed: Debit stays empty with no flag",
+  "image": "docs/demo/demo-2-net-credit.png",
+  "response": {
+    "id": "msg_01Fixture0009",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "recorded-shape-fixture"
+      },
+      {
+        "type": "text",
+        "text": "{\"readable\":true,\"debit\":null,\"credit\":\"112575.00\",\"debit_confidence\":null,\"credit_confidence\":\"high\",\"confidence\":\"high\",\"notes\":\"\"}"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2140,
+      "output_tokens": 380,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0
+    }
+  },
+  "expect": {
+    "debit": null,
+    "credit": "112575.00",
+    "amountConfidence": {
+      "debit": null,
+      "credit": "high"
+    },
+    "confidence": "high",
+    "warnings": []
+  }
+}

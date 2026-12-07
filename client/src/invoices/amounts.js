@@ -35,3 +35,10 @@ export const FLAG_TEXT = {
     hint: 'Please double-check this amount against your picture.',
   },
 };
+
+// The sentence under a flagged amount. "Every reading agreed" is only true of the free OCR, which
+// reads each picture several times; the AI reads once and says how sure it is.
+export function flagHint(flag, provider) {
+  if (flag === 'high' && provider === 'claude') return 'The AI was sure of this amount.';
+  return FLAG_TEXT[flag].hint;
+}
