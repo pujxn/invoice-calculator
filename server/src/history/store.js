@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { calculateNet } from '@ledgerly/money';
+import { calculateNet, parseAmount } from '@ledgerly/money';
 import { firstEvents, withEdit } from './audit.js';
 
 // Saved invoice history: one record for every invoice that was read and worked out.
@@ -24,7 +24,7 @@ import { firstEvents, withEdit } from './audit.js';
 // so roles can attach later without changing the shape of a record.
 //
 // An entry is: { id, owner, agentId, createdAt, updatedAt, debit, credit, net, netRounded, type,
-//                imageRef, method }. Amounts are exact decimal strings in rupees. `net` is never
+//                imageRef, method, audit, read, marks }. Amounts are exact decimal strings in rupees. `net` is never
 // negative (see `type`: "debit", "credit" or "balanced"). The totals are always worked out here,
 // from the debit and credit, never taken from the caller. `imageRef` is the id of the picture
 // that was read. The picture itself is deleted as soon as it is read (spec AI-4), so the
@@ -34,6 +34,34 @@ import { firstEvents, withEdit } from './audit.js';
 // It starts with what the reader found in the picture (`reading`, supplied by the server, never
 // by the browser), then one line per correction, and is only ever added to. Entries saved before
 // the audit trail existed have an empty one.
+
+// The whiteboard's marks, worked out from the audit trail whenever an entry leaves the store, so
+// they can never disagree with it. What the reader first found is the audit's 'read' line:
+//   read:  { debit, credit } as exact text ("" for none), or null when nothing was read (typed by
+//          hand, or saved before the audit trail existed)
+//   marks: { debit, credit }, each "ticked" (kept as read), "corrected" (changed from the reading,
+//          including an amount typed where nothing was read) or null (no amount on that side before
+//          or after), or null when there is no `read`.
+// The same amount spelled another way (1,250.5 and 1250.50) counts as kept. Later corrections
+// never replace the first reading; putting the reading back ticks it again.
+const unitsOf = (text) => (text ? parseAmount(text).units : 0n);
+
+function readInfo(entry) {
+  const found = (entry.audit ?? []).find((e) => e.kind === 'read');
+  if (!found) return { read: null, marks: null };
+  const read = { debit: '', credit: '' };
+  for (const change of found.changes) read[change.field] = change.to ?? '';
+  const marks = {};
+  for (const field of ['debit', 'credit']) {
+    const was = unitsOf(read[field]);
+    const now = unitsOf(entry[field]);
+    marks[field] = was === 0n && now === 0n ? null : was === now ? 'ticked' : 'corrected';
+  }
+  return { read, marks };
+}
+
+// An entry as it leaves the store (older ones have no audit trail, and so no marks).
+const view = (entry) => ({ audit: [], ...entry, ...readInfo(entry) });
 
 export const METHODS = ['ocr', 'claude', 'mock', 'manual'];
 export const TYPES = ['debit', 'credit', 'balanced'];
@@ -210,7 +238,7 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
           };
           entries.set(entry.id, entry);
           await persist();
-          return { entry, created: false };
+          return { entry: view(entry), created: false };
         }
       }
       if (mine(owner).length >= maxPerOwner) {
@@ -232,16 +260,16 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
       };
       entries.set(entry.id, entry);
       await persist();
-      return { entry, created: true };
+      return { entry: view(entry), created: true };
     },
 
     async get(owner, id) {
       const entry = isValidId(id) ? entries.get(id) : null;
-      return entry && (owner === null || entry.owner === owner) ? { audit: [], ...entry } : null;
+      return entry && (owner === null || entry.owner === owner) ? view(entry) : null;
     },
 
     async list(owner) {
-      return mine(owner).map((e) => ({ audit: [], ...e }));
+      return mine(owner).map(view);
     },
 
     // Newest first. Every given criterion must match:
@@ -260,7 +288,7 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
       );
       const offset = Math.max(0, Number.parseInt(criteria.offset, 10) || 0);
       return {
-        entries: matches.slice(offset, offset + limit).map((e) => ({ audit: [], ...e })),
+        entries: matches.slice(offset, offset + limit).map(view),
         total: matches.length,
         limit,
         offset,
@@ -276,15 +304,15 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
     // Changes the amounts of a saved invoice (the person corrected them); the totals follow, and
     // the change is added to the audit trail under `by` (default: the owner).
     async update(owner, id, input = {}, { by } = {}) {
-      const entry = await this.get(owner, id);
-      if (!entry) return null;
+      const entry = isValidId(id) ? entries.get(id) : null;
+      if (!entry || (owner !== null && entry.owner !== owner)) return null;
       const worked = work(input);
       const iso = new Date(now()).toISOString();
       const next = {
         ...entry,
         ...worked,
         updatedAt: iso,
-        audit: withEdit(entry.audit, {
+        audit: withEdit(entry.audit ?? [], {
           at: iso,
           by: by ?? entry.owner,
           before: entry,
@@ -294,7 +322,7 @@ export function createHistoryStore({ file = null, now = Date.now, maxPerOwner = 
       };
       entries.set(id, next);
       await persist();
-      return next;
+      return view(next);
     },
 
     async remove(owner, id) {

@@ -1361,3 +1361,33 @@ select {
 .batch-amounts .field + .field {
   margin-top: 0; /* the two boxes sit side by side, so line up their tops */
 }
+
+/* Whiteboard marks: the reading crossed out when corrected, a tick when kept as read. */
+.read-mark {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.read-mark.ticked {
+  background: var(--good-bg);
+  color: var(--good-text);
+}
+
+.read-mark.corrected {
+  background: var(--check-bg);
+  color: var(--check-text);
+}
+
+.read-mark s {
+  text-decoration-thickness: 2px;
+}
+
+.read-line {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-sm);
+}

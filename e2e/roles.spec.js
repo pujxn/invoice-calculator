@@ -240,3 +240,55 @@ test('the new screens fit the screen, are touch friendly and pass the accessibil
   await expectTouchFriendly(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test('the whiteboard marks: a corrected amount shows the reading crossed out, a kept one is ticked, and the superadmin sees both', async ({
+  page,
+}) => {
+  const phone = uniquePhone();
+  await registerAgent(phone, 'Kavya');
+  await signInAgent(page, phone, 'Kavya');
+
+  // Read with the demo reader, correct the Debit, keep the Credit as it was read.
+  await page.getByTestId('file-input').setInputFiles(PNG);
+  await expect(page.getByText('Picture uploaded.')).toBeVisible();
+  await page.getByRole('button', { name: 'Read amounts' }).click();
+  await expect(page.getByRole('heading', { name: 'Amounts we found' })).toBeVisible();
+  await expect(page.getByTestId('debit-was')).toHaveCount(0);
+  await page.getByLabel(/^Debit/).fill('50000');
+  await expect(page.getByTestId('debit-was')).toContainText('The reading was');
+  await expect(page.getByTestId('debit-was').locator('s')).toHaveCount(1);
+  await expect(page.getByTestId('credit-was')).toHaveCount(0);
+  await expectNoSideScroll(page);
+  await shot(page, 'marks-01-review-corrected');
+  await page.getByRole('button', { name: 'Calculate final amount' }).click();
+  await expect(page.getByTestId('history-status')).toContainText('Saved to your history');
+
+  // The saved invoice remembers it.
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(page.getByTestId('totals-corrected')).toHaveText('1');
+  await mine(page).first().click();
+  await expect(page.getByTestId('debit-mark')).toContainText('corrected');
+  await expect(page.getByTestId('debit-mark').locator('s')).toHaveCount(1);
+  await expect(page.getByTestId('credit-mark')).toContainText('as read');
+  await expectNoSideScroll(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await shot(page, 'marks-02-entry-dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await shot(page, 'marks-03-entry');
+  await signOut(page);
+
+  // The superadmin sees the marks on the agent's list and the corrected count.
+  await signInSuperadmin(page);
+  const row = page.getByTestId('agent').filter({ hasText: phone });
+  await expect(row.getByTestId('agent-corrected')).toHaveText('1');
+  await shot(page, 'marks-04-admin-agents');
+  await row.getByRole('link', { name: 'View list' }).click();
+  const entry = page.getByTestId('entry').first();
+  await expect(entry.getByTestId('debit-mark')).toContainText('corrected');
+  await expect(entry.getByTestId('credit-mark')).toContainText('as read');
+  await expectNoSideScroll(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await shot(page, 'marks-05-admin-agent-list');
+});
