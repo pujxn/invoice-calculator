@@ -18,7 +18,10 @@ const mimeOf = (file) => (file.endsWith('.png') ? 'image/png' : 'image/jpeg');
 
 // ---- the real engine, on real pictures (offline: the language data is bundled) ----------------
 
-const provider = createOcrProvider();
+// A generous time limit: the noisy-picture test below takes about 40 s on a loaded machine, which
+// is too close to the app's real 45 s default (CI runners differ). The cut-off itself is tested
+// separately with its own tiny limit.
+const provider = createOcrProvider({ timeoutMs: 120_000 });
 const extractor = createExtractor({ provider });
 after(() => provider.close());
 
